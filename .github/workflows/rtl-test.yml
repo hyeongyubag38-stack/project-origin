@@ -13,3 +13,5 @@ jobs:
       - run: vvp /tmp/origin_mac
       - run: iverilog -g2012 -s origin_systolic_v09_tb -o /tmp/origin_systolic hardware/rtl/origin_mac_v08.v hardware/rtl/origin_systolic_v09.v hardware/tests/origin_systolic_v09_tb.v
       - run: vvp /tmp/origin_systolic
+      - run: iverilog -g2012 -s origin_memory_v10_tb -o /tmp/origin_memory hardware/rtl/origin_mac_v08.v hardware/rtl/origin_systolic_v09.v hardware/rtl/origin_memory_v10.v hardware/tests/origin_memory_v10_tb.v
+      - run: vvp /tmp/origin_memory
