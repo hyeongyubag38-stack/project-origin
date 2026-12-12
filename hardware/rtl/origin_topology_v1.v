@@ -13,9 +13,10 @@ begin valid_mask=(m==0||m==1||m==2||m==3||m==4||m==8||m==12||m==15);end
 endfunction
 // Automatic policy for a single 4x4 output; manual mode supports all partitions.
 integer c,step,lane,rows,cols,demand,cost,best,bytes_per_step;
-reg [3:0] selected;
-always @* begin
-selected=requested_mask;
+reg [3:0] auto_selected;
+wire [3:0] selected = auto_mode ? auto_selected : requested_mask;
+always_comb begin
+auto_selected=15;
 best=100000;cost=0;rows=0;cols=0;demand=0;bytes_per_step=0;
 if(auto_mode && bandwidth!=0) begin
 for(c=0;c<3;c=c+1) begin
@@ -32,7 +33,7 @@ bytes_per_step=demand*(1<<c);
 cost=cost+((bytes_per_step==0)?1:((bytes_per_step+bandwidth-1)/bandwidth));
 end
 end
-if(cost<best) begin best=cost;selected=(c==0)?15:((c==1)?3:0);end
+if(cost<best) begin best=cost;auto_selected=(c==0)?15:((c==1)?3:0);end
 end
 end
 end
