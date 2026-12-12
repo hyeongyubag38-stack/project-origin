@@ -50,3 +50,5 @@ jobs:
       - run: vvp /tmp/origin_memory_v1
       - run: iverilog -g2012 -s origin_scheduler_v1_tb -o /tmp/origin_scheduler_v1 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_scheduler_v1.v hardware/tests/origin_scheduler_v1_tb.v
       - run: vvp /tmp/origin_scheduler_v1
+      - run: iverilog -g2012 -s origin_top_v1_tb -o /tmp/origin_top_v1 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_topology_v1.v hardware/rtl/origin_top_v1.v hardware/tests/origin_top_v1_tb.v
+      - run: vvp /tmp/origin_top_v1
