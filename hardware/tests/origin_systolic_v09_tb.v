@@ -43,7 +43,7 @@ a[0][0]=1;a[0][1]=2;a[0][2]=3;
 a[1][0]=4;a[1][1]=5;a[1][2]=6;
 b[0][0]=7;b[0][1]=8;b[1][0]=9;b[1][1]=10;b[2][0]=11;b[2][1]=12;
 run_tile(3,0);
-if(c00!==50 || c01!==56 || c10!==122 || c11!==140) $fatal(1,"Known matrix failed");
+if(c00!==58 || c01!==64 || c10!==139 || c11!==154) $fatal(1,"Known matrix failed");
 $display("KNOWN MATRIX: %0d %0d %0d %0d PASS",c00,c01,c10,c11);
 for(t=0;t<200;t=t+1) begin
 n=1+t%64;
