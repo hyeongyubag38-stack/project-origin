@@ -40,3 +40,5 @@ jobs:
       - run: vvp /tmp/origin_unified_b35
       - run: iverilog -g2012 -s origin_auto_b36_tb -o /tmp/origin_auto_b36 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_auto_b36.v hardware/tests/origin_auto_b36_tb.v
       - run: vvp /tmp/origin_auto_b36
+      - run: iverilog -g2012 -s origin_multijob_b36_tb -o /tmp/origin_multijob_b36 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_auto_b36.v hardware/tests/origin_multijob_b36_tb.v
+      - run: vvp /tmp/origin_multijob_b36
