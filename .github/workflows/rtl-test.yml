@@ -28,3 +28,5 @@ jobs:
       - run: vvp /tmp/origin_adaptive_b34
       - run: iverilog -g2012 -s origin_reduce_b34_tb -o /tmp/origin_reduce_b34 hardware/rtl/origin_reduce_b34.v hardware/tests/origin_reduce_b34_tb.v
       - run: vvp /tmp/origin_reduce_b34
+      - run: iverilog -g2012 -s origin_split_b34_tb -o /tmp/origin_split_b34 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_reduce_b34.v hardware/rtl/origin_split_b34.v hardware/tests/origin_split_b34_tb.v
+      - run: vvp /tmp/origin_split_b34
