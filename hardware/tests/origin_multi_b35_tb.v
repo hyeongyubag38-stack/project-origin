@@ -8,7 +8,7 @@ reg [3:0] result_ready=0;
 wire cmd_ready,data_ready;
 wire [3:0] result_valid,grant;
 wire [511:0] result;
-origin_multi_b35 dut(clk,reset,cmd_valid,cmd_tile,k_len,cmd_ready,data_valid,data_in,data_ready,result_valid,result_ready,result,grant);
+origin_multi_b35 dut(clk,reset,cmd_valid,cmd_tile,k_len,cmd_ready,data_valid,data_in,data_ready,result_valid,result_ready,result,grant,1'b1);
 reg [2047:0] payload[0:79];
 reg [127:0] expected[0:79];
 integer ks[0:79],active[0:3];
