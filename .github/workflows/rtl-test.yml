@@ -19,3 +19,5 @@ jobs:
       - run: vvp /tmp/origin_reconfig
       - run: iverilog -g2012 -s origin_memory_a5_tb -o /tmp/origin_memory_a5 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_reconfig_a4.v hardware/rtl/origin_memory_a5.v hardware/tests/origin_memory_a5_tb.v
       - run: vvp /tmp/origin_memory_a5
+      - run: iverilog -g2012 -s origin_buffer_b1_tb -o /tmp/origin_buffer_b1 hardware/rtl/origin_buffer_b1.v hardware/tests/origin_buffer_b1_tb.v
+      - run: vvp /tmp/origin_buffer_b1
