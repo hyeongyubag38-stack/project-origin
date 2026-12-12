@@ -65,7 +65,7 @@ if(t<cut+2) t<=t+1;
 if(t>=cut+1 && (!divided || u>=k-cut+1)) state<=3;
 end
 3: if(divided) begin if(rr) state<=0;end
-else begin single_result<={raw[159:128],raw[191:160],raw[63:32],raw[31:0]};state<=0;single_valid<=1;end
+else begin single_result<={raw[191:160],raw[159:128],raw[63:32],raw[31:0]};state<=0;single_valid<=1;end
 endcase
 end
 end
