@@ -1,0 +1,94 @@
+module origin_unified_b35 #(parameter GRANTS=2, parameter DEFER=0)(
+input wire clk,reset,
+input wire cmd_valid,input wire [1:0] cmd_tile,input wire [6:0] k_len,output wire cmd_ready,
+input wire data_valid,input wire [63:0] data_in,output wire data_ready,
+output wire [3:0] result_valid,input wire [3:0] result_ready,
+output wire [511:0] result,
+output reg [3:0] grant,
+input wire release_jobs,
+input wire split_valid,input wire [1:0] owner,helper,output wire split_ready);
+reg [7:0] mem[0:1023];
+reg [2:0] state[0:3]; // empty, loading, clear, compute, result
+reg [6:0] ks[0:3],t[0:3];
+reg [1:0] source[0:3],partner[0:3];
+reg paired[0:3],is_helper[0:3];
+reg [6:0] base[0:3];
+wire adjacent=(owner^helper)==1 || (owner^helper)==2;
+assign split_ready=adjacent && state[owner]==3 && !paired[owner] && !is_helper[owner] && state[helper]==0 && t[owner]+2<ks[owner] && !(cmd_valid && cmd_ready && cmd_tile==helper);
+wire split_fire=split_valid && split_ready;
+wire [6:0] cut=t[owner]+1+(ks[owner]-t[owner]-1)/2;
+reg loading;
+reg [1:0] lb,rr;
+reg [4:0] offset;
+reg [63:0] a,b;
+reg [7:0] av,bv;
+reg [3:0] clr;
+wire cv,ct;
+wire [511:0] raw;
+assign cmd_ready=!loading && state[cmd_tile]==0 && k_len>0 && k_len<=64;
+assign data_ready=loading;
+integer s,g,n,i,p,ai,bi,count;
+always @* begin
+grant=0;clr=0;a=0;b=0;av=0;bv=0;count=0;g=0;p=0;ai=0;bi=0;
+for(s=0;s<4;s=s+1) begin
+g=(rr+s)%4;
+if(state[g]==3 && count<GRANTS) begin grant[g]=1;count=count+1;end
+end
+for(n=0;n<4;n=n+1) begin
+if(state[n]==2) clr[n]=1;
+if(grant[n]) for(i=0;i<2;i=i+1) begin
+p=$signed({1'b0,t[n]})-i;
+ai=2*(2*(n/2)+i)+n%2;
+bi=2*(2*(n%2)+i)+n/2;
+if(p>=0 && p<ks[n]) begin
+a[8*ai+:8]=mem[256*source[n]+64*i+base[n]+p];av[ai]=1;
+b[8*bi+:8]=mem[256*source[n]+128+64*i+base[n]+p];bv[bi]=1;
+end
+end
+end
+end
+origin_adaptive_b34 core(clk,reset,4'b0,clr,grant,a,b,av,bv,cv,ct,raw);
+genvar z,l;
+generate for(z=0;z<4;z=z+1) begin: tiles
+assign result_valid[z]=state[z]==4 && !is_helper[z] && (!paired[z] || state[partner[z]]==4);
+for(l=0;l<4;l=l+1) begin: lanes
+localparam P=8*(z/2)+2*(z%2)+4*(l/2)+l%2;
+wire [1:0] h=partner[z];
+wire [4:0] hp=8*(h/2)+2*(h%2)+4*(l/2)+l%2;
+assign result[128*z+32*l+:32]=raw[32*P+:32]+(paired[z]?raw[32*hp+:32]:32'd0);
+end end endgenerate
+integer j,w;
+always @(posedge clk) begin
+if(reset) begin
+loading<=0;lb<=0;rr<=0;offset<=0;
+for(j=0;j<4;j=j+1) begin state[j]<=0;ks[j]<=0;t[j]<=0;source[j]<=j;partner[j]<=0;paired[j]<=0;is_helper[j]<=0;base[j]<=0;end
+end else begin
+if(cmd_valid && cmd_ready) begin
+loading<=1;lb<=cmd_tile;offset<=0;state[cmd_tile]<=1;ks[cmd_tile]<=k_len;source[cmd_tile]<=cmd_tile;base[cmd_tile]<=0;paired[cmd_tile]<=0;is_helper[cmd_tile]<=0;
+end
+if(data_valid && data_ready) begin
+for(w=0;w<8;w=w+1) mem[256*lb+8*offset+w]<=data_in[8*w+:8];
+if(offset==31) begin loading<=0;state[lb]<=DEFER?5:2;end
+else offset<=offset+1;
+end
+for(j=0;j<4;j=j+1) begin
+if(state[j]==5 && release_jobs) state[j]<=2;
+if(state[j]==2) begin state[j]<=3;t[j]<=0;end
+if(grant[j]) begin
+if(t[j]==ks[j]+1) state[j]<=4;
+else t[j]<=t[j]+1;
+end
+if(result_valid[j] && result_ready[j]) begin
+state[j]<=0;
+if(paired[j]) begin state[partner[j]]<=0;is_helper[partner[j]]<=0;end
+paired[j]<=0;
+end
+end
+if(split_fire) begin
+ks[owner]<=cut;paired[owner]<=1;partner[owner]<=helper;
+state[helper]<=2;source[helper]<=source[owner];base[helper]<=cut;ks[helper]<=ks[owner]-cut;is_helper[helper]<=1;paired[helper]<=0;
+end
+if(grant!=0) rr<=rr+GRANTS;
+end
+end
+endmodule
