@@ -11,3 +11,5 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y iverilog
       - run: iverilog -g2012 -s origin_mac_v08_tb -o /tmp/origin_mac hardware/rtl/origin_mac_v08.v hardware/tests/origin_mac_v08_tb.v
       - run: vvp /tmp/origin_mac
+      - run: iverilog -g2012 -s origin_systolic_v09_tb -o /tmp/origin_systolic hardware/rtl/origin_mac_v08.v hardware/rtl/origin_systolic_v09.v hardware/tests/origin_systolic_v09_tb.v
+      - run: vvp /tmp/origin_systolic
