@@ -23,3 +23,6 @@ jobs:
       - run: vvp /tmp/origin_buffer_b1
       - run: iverilog -g2012 -s origin_double_b2_tb -o /tmp/origin_double_b2 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_reconfig_a4.v hardware/rtl/origin_double_b2.v hardware/tests/origin_double_b2_tb.v
       - run: vvp /tmp/origin_double_b2
+
+      - run: iverilog -g2012 -s origin_adaptive_b34_tb -o /tmp/origin_adaptive_b34 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/tests/origin_adaptive_b34_tb.v
+      - run: vvp /tmp/origin_adaptive_b34
