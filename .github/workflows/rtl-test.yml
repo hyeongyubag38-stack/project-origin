@@ -32,3 +32,5 @@ jobs:
       - run: vvp /tmp/origin_split_b34
       - run: iverilog -g2012 -s origin_memory_b35_tb -o /tmp/origin_memory_b35 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_reduce_b34.v hardware/rtl/origin_split_b34.v hardware/rtl/origin_memory_b35.v hardware/tests/origin_memory_b35_tb.v
       - run: vvp /tmp/origin_memory_b35
+      - run: iverilog -g2012 -s origin_multi_b35_tb -o /tmp/origin_multi_b35 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_multi_b35.v hardware/tests/origin_multi_b35_tb.v
+      - run: vvp /tmp/origin_multi_b35
