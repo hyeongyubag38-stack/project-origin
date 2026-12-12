@@ -1,0 +1,13 @@
+name: ORIGIN RTL tests
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: iverilog -g2012 -s origin_mac_v08_tb -o /tmp/origin_mac hardware/rtl/origin_mac_v08.v hardware/tests/origin_mac_v08_tb.v
+      - run: vvp /tmp/origin_mac
