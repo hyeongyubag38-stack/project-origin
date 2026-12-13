@@ -1,0 +1,24 @@
+name: ORIGIN MAC synthesis
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Yosys and Icarus
+        run: sudo apt-get update && sudo apt-get install -y yosys iverilog
+      - name: RTL operator report
+        run: |
+          yosys -V
+          yosys -p 'read_verilog hardware/rtl/origin_mac_v08.v; hierarchy -check -top origin_mac_v08; proc; opt; check -assert; stat'
+      - name: Generic synthesis and equivalence
+        run: |
+          yosys -p 'read_verilog hardware/rtl/origin_mac_v08.v; synth -top origin_mac_v08; check -assert; stat; write_verilog -noattr /tmp/origin_mac_netlist.v'
+          iverilog -g2012 -s origin_mac_v08_tb -o /tmp/origin_mac_synth /tmp/origin_mac_netlist.v hardware/tests/origin_mac_v08_tb.v
+          vvp /tmp/origin_mac_synth
+      - name: Gowin FPGA mapping
+        run: |
+          yosys -p 'read_verilog hardware/rtl/origin_mac_v08.v; synth_gowin -top origin_mac_v08; check -assert; stat'
