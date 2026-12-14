@@ -1,0 +1,55 @@
+name: ORIGIN full array DSP inference
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  array:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y yosys iverilog
+      - name: RTL and generic netlist verification
+        run: |
+          src="hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v"
+          tb=hardware/tests/origin_adaptive_b34_tb.v
+          iverilog -g2012 -s origin_adaptive_b34_tb -o /tmp/rtl $src "$tb"
+          vvp /tmp/rtl
+          yosys -Q -T -p "read_verilog $src; synth -top origin_adaptive_b34; check -assert; write_verilog -noattr /tmp/generic.v" > /tmp/generic.log
+          iverilog -g2012 -s origin_adaptive_b34_tb -o /tmp/generic /tmp/generic.v "$tb"
+          vvp /tmp/generic
+      - name: Full array FPGA resource comparison
+        run: |
+          yosys -V
+          src="hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v"
+          for family in xilinx ecp5 gw1n; do
+            case "$family" in
+              xilinx) cmd="synth_xilinx -family xc7 -noiopad"; dsp=DSP48E1 ;;
+              ecp5) cmd="synth_ecp5"; dsp=MULT18X18D ;;
+              gw1n) cmd="synth_gowin -family gw1n"; dsp=MULT9X9 ;;
+            esac
+            echo "===== ARRAY $family ====="
+            yosys -Q -T -p "read_verilog $src; $cmd -top origin_adaptive_b34; check -assert; stat; write_json /tmp/$family.json" > /tmp/$family.log
+            tail -70 /tmp/$family.log
+            python3 - "$family" "$dsp" <<'PY'
+          import json,sys,collections
+          family,dsp=sys.argv[1:]
+          modules=json.load(open('/tmp/'+family+'.json'))['modules']
+          counts=collections.Counter()
+          def walk(name):
+              for cell in modules[name].get('cells',{}).values():
+                  t=cell['type']
+                  if t in modules and not int(modules[t].get('attributes',{}).get('blackbox','0'),2):
+                      walk(t)
+                  else:
+                      counts[t]+=1
+          walk('origin_adaptive_b34')
+          print('MAPPED CELL COUNTS',dict(counts))
+          print('DSP COUNT',family,counts[dsp])
+          if family != 'gw1n' and counts[dsp]!=16:
+              print('DSP TARGET NOT MET')
+          elif family != 'gw1n':
+              print('DSP TARGET MET: 16')
+          PY
+          done
