@@ -1,0 +1,18 @@
+name: ORIGIN HCA v0.5.3d.1 multi-port queue
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Multi-port queue RTL verification
+        run: |
+          set -e
+          for d in 8 16 64 128 256 512; do
+            iverilog -g2012 -s origin_multi_queue_v053d1_tb -P origin_multi_queue_v053d1_tb.D=$d -o /tmp/queue hardware/rtl/origin_multi_queue_v053d1.v hardware/tests/origin_multi_queue_v053d1_tb.v
+            vvp /tmp/queue
+          done
