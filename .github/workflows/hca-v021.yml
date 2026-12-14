@@ -1,0 +1,137 @@
+name: ORIGIN HCA v0.2.1 MAC optimization
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys iverilog
+      - name: MAC architecture comparison
+        run: |
+          cat >/tmp/mac.v <<'EOF'
+          module mac #(parameter STYLE=0)(input clk,reset,en,
+            input signed [7:0] a,b,output wire signed [31:0] result);
+            localparam N=22;
+            function [N-1:0] booth;
+              input signed [N-1:0] x;
+              input [2:0] code;
+              begin
+                case(code)
+                  1,2: booth=x;
+                  3: booth=x<<<1;
+                  4: booth=-(x<<<1);
+                  5,6: booth=-x;
+                  default: booth=0;
+                endcase
+              end
+            endfunction
+            function [N-1:0] carry;
+              input [N-1:0] x,y,z;
+              begin carry=((x&y)|(x&z)|(y&z))<<1;end
+            endfunction
+            wire signed [N-1:0] ax=a;
+            wire [N-1:0] p0=booth(ax,{b[1:0],1'b0});
+            wire [N-1:0] p1=booth(ax,b[3:1])<<2;
+            wire [N-1:0] p2=booth(ax,b[5:3])<<4;
+            wire [N-1:0] p3=booth(ax,b[7:5])<<6;
+            wire [N-1:0] s0=p0^p1^p2,c0=carry(p0,p1,p2);
+            wire [N-1:0] s1=s0^c0^p3,c1=carry(s0,c0,p3);
+            generate if(STYLE==4) begin
+              reg [N-1:0] qs,qc;
+              wire [N-1:0] s2=s1^c1^qs,c2=carry(s1,c1,qs);
+              always @(posedge clk)
+                if(reset) begin qs<=0;qc<=0;end
+                else if(en) begin qs<=s2^c2^qc;qc<=carry(s2,c2,qc);end
+              wire signed [N-1:0] q=qs+qc;
+              assign result=q;
+            end else begin
+              reg signed [N-1:0] q;
+              assign result=q;
+              wire [N-1:0] next_q;
+              if(STYLE==0) begin
+                assign next_q=q+a*b;
+              end else if(STYLE==1) begin
+                wire signed [15:0] product=s1+c1;
+                assign next_q=q+product;
+              end else if(STYLE==2) begin
+                assign next_q=(s1^c1^q)+carry(s1,c1,q);
+              end else begin
+                // Baugh-Wooley: invert negative-weight cross terms.
+                // Correction constant for signed 8x8 product: 0x8100.
+                wire [15:0] row[0:7];
+                genvar i,j;
+                for(i=0;i<8;i=i+1) begin: rows
+                  wire [7:0] bits;
+                  for(j=0;j<8;j=j+1) begin: cols
+                    assign bits[j]=(a[j]&b[i])^((i==7)^(j==7));
+                  end
+                  assign row[i]={8'b0,bits}<<i;
+                end
+                wire [15:0] u0=row[0]^row[1]^row[2];
+                wire [15:0] v0=carry(row[0],row[1],row[2]);
+                wire [15:0] u1=row[3]^row[4]^row[5];
+                wire [15:0] v1=carry(row[3],row[4],row[5]);
+                wire [15:0] u2=u0^v0^u1,v2=carry(u0,v0,u1);
+                wire [15:0] u3=v1^row[6]^row[7],v3=carry(v1,row[6],row[7]);
+                wire [15:0] u4=u2^v2^u3,v4=carry(u2,v2,u3);
+                wire [15:0] u5=u4^v4^v3,v5=carry(u4,v4,v3);
+                wire [15:0] u6=u5^v5^16'h8100,v6=carry(u5,v5,16'h8100);
+                wire signed [15:0] product=u6+v6;
+                assign next_q=q+product;
+              end
+              always @(posedge clk) if(reset) q<=0;else if(en) q<=next_q;
+            end endgenerate
+          endmodule
+          EOF
+          cat >/tmp/tb.v <<'EOF'
+          module tb;
+            parameter STYLE=0;
+            reg clk=0,reset=1,en=0;
+            always #5 clk=~clk;
+            reg signed [7:0] a=0,b=0;
+            wire signed [31:0] result;
+            reg signed [31:0] expected;
+            integer i,j,k,job;
+            mac #(.STYLE(STYLE)) dut(clk,reset,en,a,b,result);
+            initial begin
+              for(i=-128;i<128;i=i+1)
+                for(j=-128;j<128;j=j+1) begin
+                  @(negedge clk);reset=1;en=0;
+                  @(negedge clk);reset=0;en=1;a=i;b=j;expected=i*j;
+                  @(posedge clk);#1;
+                  if(result!==expected) $fatal(1,"exhaustive %d %d got %d",i,j,result);
+                end
+              for(job=0;job<256;job=job+1) begin
+                @(negedge clk);reset=1;en=0;expected=0;
+                @(posedge clk);#1;if(result!==0) $fatal(1,"reset");
+                for(k=0;k<64;k=k+1) begin
+                  @(negedge clk);reset=0;en=(job<2 || k%7!=0);
+                  a=$random;b=$random;
+                  if(job==0) begin a=-128;b=-128;end
+                  if(job==1) begin a=-128;b=127;end
+                  if(en) expected=expected+a*b;
+                  @(posedge clk);#1;
+                  if(result!==expected) $fatal(1,"job=%d k=%d",job,k);
+                end
+              end
+              $display("STYLE=%d exhaustive 65536 / MAC 16384 PASS",STYLE);
+              $finish;
+            end
+          endmodule
+          EOF
+          for s in 0 1 2 3 4; do
+            iverilog -g2012 -s tb -Ptb.STYLE=$s -o /tmp/test /tmp/mac.v /tmp/tb.v
+            vvp /tmp/test
+            yosys -Q -T -p "read_verilog /tmp/mac.v; chparam -set STYLE $s mac; synth_xilinx -family xc7 -noiopad -nodsp -top mac; check -assert; stat; write_json /tmp/s$s.json" >/tmp/s$s.log
+            tail -28 /tmp/s$s.log
+          done
+          python3 - <<'PY'
+          import json,collections
+          for s,name in enumerate(['baseline','booth-csa','fused-csa','baugh-wooley','carry-save-acc']):
+              c=collections.Counter(x['type'] for x in json.load(open(f'/tmp/s{s}.json'))['modules']['mac']['cells'].values())
+              assert c['DSP48E1']==0
+              print(name,'LUT',sum(c[f'LUT{i}'] for i in range(1,7)),'FF',c['FDRE'],'CARRY4',c['CARRY4'],'DSP',c['DSP48E1'],'CELLS',sum(c.values()))
+          PY
