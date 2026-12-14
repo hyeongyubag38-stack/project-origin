@@ -15,7 +15,7 @@ permissions:
   contents: read
 jobs:
   rtl:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,7 @@ jobs:
             vvp /tmp/h
           done
   synthesis:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -41,4 +41,4 @@ jobs:
           yosys -p 'read_verilog -sv hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hca_tagged.v; hierarchy -top origin_hca_system -chparam DEPTH 8; proc; opt; check -assert; stat'
       - name: Legacy top elaboration diagnostic
         run: |
-          yosys -p 'read_verilog -sv hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_top_v1.v; hierarchy -check -top origin_top_v1; proc; check -assert; stat'
+          yosys -p 'read_verilog -sv hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_top_v1.v; hierarchy -check -top origin_top_v1; proc; check -assert; stat'
