@@ -1,0 +1,115 @@
+name: ORIGIN HCA v0.2 LUT optimization
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys iverilog
+      - name: Exhaustive multiplier and MAC verification
+        run: |
+          cat >/tmp/lut.v <<'EOF'
+          module lut_mac #(parameter STYLE=0)(
+            input clk,reset,en,
+            input signed [7:0] a,b,
+            output wire signed [15:0] product,
+            output reg signed [21:0] acc);
+            wire signed [15:0] ax=a;
+            function signed [15:0] booth;
+              input signed [15:0] x;
+              input [2:0] code;
+              begin
+                case(code)
+                  3'b001,3'b010: booth=x;
+                  3'b011: booth=x<<<1;
+                  3'b100: booth=-(x<<<1);
+                  3'b101,3'b110: booth=-x;
+                  default: booth=0;
+                endcase
+              end
+            endfunction
+            generate
+              if(STYLE==0) begin
+                assign product=a*b;
+              end else if(STYLE==1) begin
+                wire signed [15:0] pp[0:7];
+                genvar i;
+                for(i=0;i<7;i=i+1) begin:g
+                  assign pp[i]=b[i]?(ax<<<i):16'sd0;
+                end
+                assign pp[7]=b[7]?-(ax<<<7):16'sd0;
+                assign product=((pp[0]+pp[1])+(pp[2]+pp[3]))+((pp[4]+pp[5])+(pp[6]+pp[7]));
+              end else begin
+                wire signed [15:0] p0=booth(ax,{b[1:0],1'b0});
+                wire signed [15:0] p1=booth(ax,b[3:1])<<<2;
+                wire signed [15:0] p2=booth(ax,b[5:3])<<<4;
+                wire signed [15:0] p3=booth(ax,b[7:5])<<<6;
+                if(STYLE==2) begin
+                  assign product=(p0+p1)+(p2+p3);
+                end else begin
+                  wire [15:0] s0=p0^p1^p2;
+                  wire [15:0] c0=((p0&p1)|(p0&p2)|(p1&p2))<<1;
+                  wire [15:0] s1=s0^c0^p3;
+                  wire [15:0] c1=((s0&c0)|(s0&p3)|(c0&p3))<<1;
+                  assign product=s1+c1;
+                end
+              end
+            endgenerate
+            always @(posedge clk)
+              if(reset) acc<=0;
+              else if(en) acc<=acc+product;
+          endmodule
+          EOF
+          cat >/tmp/tb.v <<'EOF'
+          module tb;
+            parameter STYLE=0;
+            reg clk=0,reset=1,en=0;
+            always #5 clk=~clk;
+            reg signed [7:0] a=0,b=0;
+            wire signed [15:0] product;
+            wire signed [21:0] acc;
+            reg signed [15:0] expected;
+            reg signed [31:0] refacc;
+            integer i,j,k,job;
+            lut_mac #(.STYLE(STYLE)) dut(clk,reset,en,a,b,product,acc);
+            initial begin
+              for(i=-128;i<128;i=i+1)
+                for(j=-128;j<128;j=j+1) begin
+                  a=i;b=j;expected=i*j;#1;
+                  if(product!==expected) $fatal(1,"product %d %d",i,j);
+                end
+              for(job=0;job<256;job=job+1) begin
+                @(negedge clk);reset=1;en=0;refacc=0;
+                @(posedge clk);#1;
+                if(acc!==0) $fatal(1,"reset");
+                for(k=0;k<64;k=k+1) begin
+                  @(negedge clk);reset=0;en=(job<2 || k%7!=0);
+                  a=$random;b=$random;
+                  if(job==0) begin a=-128;b=-128;end
+                  if(job==1) begin a=-128;b=127;end
+                  if(en) refacc=refacc+a*b;
+                  @(posedge clk);#1;
+                  if($signed(acc)!==refacc) $fatal(1,"acc job=%d k=%d",job,k);
+                end
+              end
+              $display("STYLE=%d 65536 products / 16384 MAC cycles PASS",STYLE);
+              $finish;
+            end
+          endmodule
+          EOF
+          for s in 0 1 2 3; do
+            iverilog -g2012 -s tb -Ptb.STYLE=$s -o /tmp/test /tmp/lut.v /tmp/tb.v
+            vvp /tmp/test
+            yosys -Q -T -p "read_verilog /tmp/lut.v; chparam -set STYLE $s lut_mac; synth_xilinx -family xc7 -noiopad -nodsp -top lut_mac; check -assert; stat; write_json /tmp/style$s.json" >/tmp/style$s.log
+            tail -30 /tmp/style$s.log
+          done
+          python3 - <<'PY'
+          import json,collections
+          for s,name in enumerate(['baseline','shift-add','booth','booth-csa']):
+              c=collections.Counter(x['type'] for x in json.load(open(f'/tmp/style{s}.json'))['modules']['lut_mac']['cells'].values())
+              assert c['DSP48E1']==0
+              print(name,'LUT',sum(c[f'LUT{i}'] for i in range(1,7)),'FF',c['FDRE'],'CARRY4',c['CARRY4'],'DSP',c['DSP48E1'],'CELLS',sum(c.values()))
+          PY
