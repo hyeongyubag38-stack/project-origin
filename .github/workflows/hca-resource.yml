@@ -1,0 +1,46 @@
+name: ORIGIN HCA FPGA resource mapping
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/hca-resource.yml'
+      - 'hardware/rtl/origin_hca_tagged.v'
+      - 'hardware/rtl/origin_scheduler_v053d6.v'
+      - 'hardware/rtl/origin_multi_queue_v053d5.v'
+      - 'hardware/rtl/origin_multi_index_v053d2.v'
+      - 'hardware/rtl/origin_hybrid_v053d3.v'
+permissions:
+  contents: read
+jobs:
+  mapping:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {top: origin_hca_tagged, depth: 0}
+          - {top: origin_hca_system, depth: 8}
+          - {top: origin_hca_system, depth: 16}
+          - {top: origin_hca_system, depth: 64}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys
+      - name: Xilinx 7-series mapping
+        env:
+          TOP: ${{ matrix.top }}
+          DEPTH: ${{ matrix.depth }}
+        run: |
+          set -e
+          src="hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hca_tagged.v"
+          param=""
+          if [ "$DEPTH" != 0 ]; then param="-chparam DEPTH $DEPTH"; fi
+          yosys -Q -T -p "read_verilog -sv $src; hierarchy -check -top $TOP $param; synth_xilinx -family xc7 -top $TOP -flatten; check -assert; stat; write_json mapped.json" > mapping.log 2>&1 || { tail -100 mapping.log; exit 1; }
+          tail -100 mapping.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mapping-${{ matrix.top }}-${{ matrix.depth }}
+          path: |
+            mapping.log
+            mapped.json
