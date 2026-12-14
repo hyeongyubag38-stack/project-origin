@@ -1,0 +1,88 @@
+name: ORIGIN ACDP accumulator optimization
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys iverilog
+      - name: RTL verification and resource comparison
+        run: |
+          cat >/tmp/mac.v <<'EOF'
+          module packed_mac #(parameter W=8, N=32)(
+            input wire clk,reset,enable,
+            input wire signed [W-1:0] a,b0,b1,
+            output wire signed [31:0] acc0,acc1);
+            localparam S=2*W;
+            wire signed [3*W:0] low_b=b0, high_b=b1;
+            wire signed [3*W:0] packed_b=low_b+(high_b<<<S);
+            wire signed [4*W:0] p=a*packed_b;
+            wire signed [S-1:0] lo=p[S-1:0];
+            wire signed [S:0] hi_raw=p[4*W:S];
+            wire signed [S:0] hi=hi_raw+$signed({{S{1'b0}},lo[S-1]});
+            reg signed [N-1:0] q0,q1;
+            assign acc0=q0;
+            assign acc1=q1;
+            always @(posedge clk)
+              if(reset) begin q0<=0;q1<=0;end
+              else if(enable) begin q0<=q0+lo;q1<=q1+hi;end
+          endmodule
+          module baseline #(parameter W=8,N=32)(
+            input wire clk,reset,enable,
+            input wire signed [W-1:0] a,b0,b1,
+            output wire signed [31:0] acc0,acc1);
+            reg signed [N-1:0] q0,q1;
+            assign acc0=q0;
+            assign acc1=q1;
+            always @(posedge clk)
+              if(reset) begin q0<=0;q1<=0;end
+              else if(enable) begin q0<=q0+a*b0;q1<=q1+a*b1;end
+          endmodule
+          EOF
+          cat >/tmp/tb.v <<'EOF'
+          module tb;
+            parameter W=8,N=22;
+            reg clk=0,reset=1,enable=0;
+            always #5 clk=~clk;
+            reg signed [W-1:0] a=0,b0=0,b1=0;
+            wire signed [31:0] x,y,u,v;
+            reg signed [31:0] r0,r1;
+            integer job,k;
+            packed_mac #(.W(W),.N(N)) dut(clk,reset,enable,a,b0,b1,x,y);
+            baseline #(.W(W),.N(N)) refdut(clk,reset,enable,a,b0,b1,u,v);
+            initial begin
+              for(job=0;job<512;job=job+1) begin
+                @(negedge clk);reset=1;enable=0;r0=0;r1=0;
+                @(posedge clk);#1;
+                if(x!==0 || y!==0 || u!==0 || v!==0) $fatal(1,"reset");
+                for(k=0;k<64;k=k+1) begin
+                  @(negedge clk);reset=0;enable=(job<2 || k%7!=0);
+                  if(job<2) begin
+                    a=-(1<<(W-1));b0=-(1<<(W-1));b1=(1<<(W-1))-1;
+                    if(job==1) begin b0=(1<<(W-1))-1;b1=-(1<<(W-1));end
+                  end else begin a=$random;b0=$random;b1=$random;end
+                  if(enable) begin r0=r0+a*b0;r1=r1+a*b1;end
+                  @(posedge clk);#1;
+                  if(x!==r0 || y!==r1 || u!==r0 || v!==r1)
+                    $fatal(1,"W=%d N=%d job=%d k=%d",W,N,job,k);
+                end
+              end
+              $display("W=%d N=%d 512 jobs x 64 cycles PASS",W,N);
+              $finish;
+            end
+          endmodule
+          EOF
+          for w in 4 8; do
+            for n in 32 $((2*w+6)); do
+              iverilog -g2012 -s tb -Ptb.W=$w -Ptb.N=$n -o /tmp/test /tmp/mac.v /tmp/tb.v
+              vvp /tmp/test
+              for top in baseline packed_mac; do
+                echo "===== $top W=$w N=$n ====="
+                yosys -Q -T -p "read_verilog /tmp/mac.v; chparam -set W $w -set N $n $top; synth_xilinx -family xc7 -noiopad -top $top; check -assert; stat" >/tmp/synth.log
+                tail -27 /tmp/synth.log
+              done
+            done
+          done
