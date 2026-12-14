@@ -1,0 +1,18 @@
+name: ORIGIN HCA v0.5.3a hardware task queue
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Queue RTL verification
+        run: |
+          set -e
+          for d in 8 16 64 128 256 512; do
+            iverilog -g2012 -s origin_task_queue_v053a_tb -P origin_task_queue_v053a_tb.D=$d -o /tmp/queue hardware/rtl/origin_task_queue_v053a.v hardware/tests/origin_task_queue_v053a_tb.v
+            vvp /tmp/queue
+          done
