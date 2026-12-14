@@ -102,7 +102,7 @@ assign rd_addr[10*ra+:10]=addr[ra];
 end endgenerate
 always_comb begin
 need=0;take=0;next_a=stage_a;next_b=stage_b;
-p=0;rs=0;cs=0;n=0;l=0;
+p=0;rs=0;cs=0;n=0;l=0;j=0;
 last_step=ks[head]+1;
 if(links!=0) last_step=ks[head]+3;
 if(links==15) last_step=ks[head]+5;
@@ -191,7 +191,7 @@ wire split_fire=split_valid && split_ready;
 wire [6:0] cut=t[owner]+1+(ks[owner]-t[owner]-1)/2;
 integer ao,ah,active_count,remaining,boundary,old_time,new_time,left_time,right_time,best_gain;
 always @* begin
-split_valid=0;owner=0;helper=0;active_count=0;remaining=0;boundary=0;old_time=0;new_time=0;left_time=0;right_time=0;best_gain=0;
+split_valid=0;owner=0;helper=0;active_count=0;remaining=0;boundary=0;old_time=0;new_time=0;left_time=0;right_time=0;best_gain=0;ah=0;
 for(ao=0;ao<4;ao=ao+1) if(state[ao]==2 || state[ao]==3) active_count=active_count+1;
 if(auto_enable && bw_valid && !cmd_valid && !loading && active_count<grant_limit) begin
 for(ao=0;ao<4;ao=ao+1) begin
@@ -223,7 +223,7 @@ assign cmd_ready=!reset && bw_valid && !loading && free_found && k_len>0 && k_le
 assign data_ready=loading&&!reset;
 integer s,g,n,i,p,ai,bi,count;
 always @* begin
-rd_addr=0;grant=0;clr=0;a=0;b=0;av=0;bv=0;count=0;g=0;p=0;ai=0;bi=0;
+rd_addr=0;grant=0;clr=0;a=0;b=0;av=0;bv=0;count=0;g=0;p=0;ai=0;bi=0;i=0;
 for(s=0;s<4;s=s+1) begin
 g=(rr+s)%4;
 if(bw_valid && state[g]==3 && count<grant_limit) begin grant[g]=1;count=count+1;end
