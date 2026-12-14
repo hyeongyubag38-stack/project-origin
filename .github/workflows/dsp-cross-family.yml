@@ -1,0 +1,59 @@
+name: ORIGIN cross-family DSP inference
+on: [workflow_dispatch, push]
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys iverilog
+      - name: Prepare portable candidates
+        run: |
+          cat > /tmp/mul.v <<'EOF'
+          module origin_mul(input wire signed [7:0] a,b, output wire signed [15:0] p);
+          assign p=a*b;
+          endmodule
+          EOF
+          cat > /tmp/separate.v <<'EOF'
+          (* keep_hierarchy = 1 *)
+          module origin_mul(input wire signed [7:0] a,b, output wire signed [15:0] p);
+          assign p=a*b;
+          endmodule
+          module origin_mac_v08(input wire clk,reset,enable,input wire signed [7:0] a,b,output reg signed [31:0] accumulator);
+          wire signed [15:0] p;
+          origin_mul mul(a,b,p);
+          always @(posedge clk)
+            if(reset) accumulator <= 0;
+            else if(enable) accumulator <= accumulator + {{16{p[15]}},p};
+          endmodule
+          EOF
+          yosys -Q -T -p 'read_verilog /tmp/separate.v; synth -top origin_mac_v08; check -assert; write_verilog -noattr /tmp/test.v'
+          iverilog -g2012 -s origin_mac_v08_tb -o /tmp/test /tmp/test.v hardware/tests/origin_mac_v08_tb.v
+          vvp /tmp/test
+      - name: Cross-family resource comparison
+        run: |
+          yosys -V
+          for family in gw1n gw2a xilinx ecp5; do
+            case "$family" in
+              gw1n|gw2a) cmd="synth_gowin -family $family" ;;
+              xilinx) cmd="synth_xilinx -family xc7 -noiopad" ;;
+              ecp5) cmd="synth_ecp5" ;;
+            esac
+            for variant in mul original separate; do
+              case "$variant" in
+                mul) src=/tmp/mul.v; top=origin_mul ;;
+                original) src=hardware/rtl/origin_mac_v08.v; top=origin_mac_v08 ;;
+                separate) src=/tmp/separate.v; top=origin_mac_v08 ;;
+              esac
+              echo "===== $family / $variant ====="
+              if yosys -Q -T -p "read_verilog $src; $cmd -top $top; check -assert; stat; write_json /tmp/mapped.json" > /tmp/map.log 2>&1; then
+                tail -70 /tmp/map.log
+                python3 -c 'import json,sys,collections; m=json.load(open("/tmp/mapped.json"))["modules"]; c=collections.Counter(); exec("def walk(n):\n for x in m[n].get(\"cells\",{}).values():\n  t=x[\"type\"];\n  if t in m and not int(m[t].get(\"attributes\",{}).get(\"blackbox\",\"0\"),2): walk(t)\n  else: c[t]+=1"); walk(sys.argv[1]); print("MAPPED CELL COUNTS",dict(c))' "$top"
+              else
+                echo "UNSUPPORTED OR FAILED: $family / $variant"
+                tail -25 /tmp/map.log
+              fi
+            done
+          done
