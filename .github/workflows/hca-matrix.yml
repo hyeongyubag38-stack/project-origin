@@ -1,0 +1,24 @@
+name: ORIGIN HCA matrix integration
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hardware/rtl/origin_hca*.v'
+      - 'hardware/rtl/origin_scheduler_v053d6.v'
+      - 'hardware/rtl/origin_multi_queue_v053d5.v'
+      - 'hardware/rtl/origin_multi_index_v053d2.v'
+      - 'hardware/rtl/origin_hybrid_v053d3.v'
+      - 'hardware/tests/origin_hca_matrix_tb.v'
+      - '.github/workflows/hca-matrix.yml'
+permissions:
+  contents: read
+jobs:
+  rtl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: |
+          iverilog -g2012 -s origin_hca_matrix_tb -o /tmp/m hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hca_tagged.v hardware/rtl/origin_hca_matrix.v hardware/tests/origin_hca_matrix_tb.v
+          vvp /tmp/m
