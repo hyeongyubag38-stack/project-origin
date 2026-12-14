@@ -1,0 +1,18 @@
+name: ORIGIN HCA v0.5.3b operand index
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Index RTL verification
+        run: |
+          set -e
+          for d in 8 16 64 128 256 512; do
+            iverilog -g2012 -s origin_index_v053b_tb -P origin_index_v053b_tb.D=$d -o /tmp/index hardware/rtl/origin_index_v053b.v hardware/tests/origin_index_v053b_tb.v
+            vvp /tmp/index
+          done
