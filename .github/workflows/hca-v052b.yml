@@ -1,0 +1,12 @@
+name: ORIGIN HCA v0.5.2b adaptive window
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Adaptive window benchmark
+        run: python3 experiments/hca_scheduler_v052b.py
