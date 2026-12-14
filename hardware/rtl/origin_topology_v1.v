@@ -17,6 +17,7 @@ reg [3:0] auto_selected;
 wire [3:0] selected = auto_mode ? auto_selected : requested_mask;
 always_comb begin
 auto_selected=15;
+c=0;step=0;lane=0;
 best=100000;cost=0;rows=0;cols=0;demand=0;bytes_per_step=0;
 if(auto_mode && bandwidth!=0) begin
 for(c=0;c<3;c=c+1) begin
