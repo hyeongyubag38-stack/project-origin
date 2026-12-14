@@ -1,0 +1,93 @@
+name: ORIGIN HCA v0.3.1 dynamic DSP
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys iverilog
+      - name: Dynamic DSP verification
+        run: |
+          cat >/tmp/dynamic.v <<'EOF'
+          module dynamic_mac(input clk,reset,en,packed_mode,
+            input signed [7:0] a,b,c,
+            output wire signed [31:0] result0,result1);
+            wire signed [24:0] bx=b;
+            wire signed [24:0] cx=packed_mode ? c : 8'sd0;
+            wire signed [24:0] operand=bx+(cx<<<16);
+            wire signed [32:0] product=a*operand;
+            wire signed [15:0] lo=product[15:0];
+            wire signed [16:0] hi=$signed(product[32:16])+$signed({16'b0,lo[15]});
+            reg signed [21:0] q0,q1;
+            always @(posedge clk) begin
+              if(reset) begin q0<=0;q1<=0;end
+              else if(en) begin
+                q0<=q0+lo;
+                if(packed_mode) q1<=q1+hi;
+              end
+            end
+            assign result0=q0;
+            assign result1=q1;
+          endmodule
+          EOF
+          cat >/tmp/tb.v <<'EOF'
+          module tb;
+            reg clk=0,reset=1,en=0,packed_mode=0;
+            always #5 clk=~clk;
+            reg signed [7:0] a=0,b=0,c=0;
+            wire signed [31:0] result0,result1;
+            reg signed [31:0] r0,r1;
+            integer job,k,mode,switches=0;
+            reg previous;
+            dynamic_mac dut(clk,reset,en,packed_mode,a,b,c,result0,result1);
+            initial begin
+              for(job=0;job<1024;job=job+1) begin
+                @(negedge clk);reset=1;en=0;r0=0;r1=0;previous=0;
+                @(posedge clk);#1;
+                if(result0!==0 || result1!==0) $fatal(1,"reset");
+                mode=job%8;
+                for(k=0;k<64;k=k+1) begin
+                  @(negedge clk);reset=0;
+                  a=$random;b=$random;c=$random;
+                  en=mode==5 ? (k%7!=0) : 1;
+                  case(mode)
+                    0: packed_mode=0;
+                    1: packed_mode=1;
+                    2: packed_mode=k%2;
+                    3: packed_mode=k<32;
+                    4: packed_mode=k>=32;
+                    5: packed_mode=$random;
+                    6: begin packed_mode=k%2;a=-128;b=-128;c=-128;end
+                    7: begin packed_mode=k%2;a=-128;b=127;c=127;end
+                  endcase
+                  if(k>0 && packed_mode!=previous) switches=switches+1;
+                  previous=packed_mode;
+                  if(en) begin r0=r0+a*b;if(packed_mode) r1=r1+a*c;end
+                  @(posedge clk);#1;
+                  if(result0!==r0 || result1!==r1)
+                    $fatal(1,"job=%d k=%d mode=%d got=%d,%d expected=%d,%d",job,k,packed_mode,result0,result1,r0,r1);
+                end
+              end
+              $display("DYNAMIC DSP 1024 jobs / 65536 cycles / %d mode changes PASS",switches);
+              $finish;
+            end
+          endmodule
+          EOF
+          iverilog -g2012 -s tb -o /tmp/test /tmp/dynamic.v /tmp/tb.v
+          vvp /tmp/test
+          yosys -Q -T -p 'read_verilog /tmp/dynamic.v; synth -top dynamic_mac; check -assert; write_verilog -noattr /tmp/generic.v' >/tmp/generic.log
+          iverilog -g2012 -s tb -o /tmp/test /tmp/generic.v /tmp/tb.v
+          vvp /tmp/test
+          yosys -Q -T -p 'read_verilog /tmp/dynamic.v; synth_xilinx -family xc7 -noiopad -top dynamic_mac; check -assert; stat; write_json /tmp/dynamic.json' >/tmp/dynamic.log
+          tail -35 /tmp/dynamic.log
+          python3 - <<'PY'
+          import json,collections
+          c=collections.Counter(x['type'] for x in json.load(open('/tmp/dynamic.json'))['modules']['dynamic_mac']['cells'].values())
+          lut=sum(c[f'LUT{i}'] for i in range(1,7))
+          print('DYNAMIC LUT',lut,'FF',c['FDRE'],'CARRY4',c['CARRY4'],'DSP',c['DSP48E1'])
+          print('LUT delta versus previous fixed packed reference:',lut-45)
+          assert c['DSP48E1']==1,'Single DSP mapping target not met'
+          PY
