@@ -1,0 +1,18 @@
+name: ORIGIN HCA v0.5.3d.4 integrated scheduler
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  scheduler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Integrated scheduler RTL verification
+        run: |
+          set -e
+          for d in 8 16 64 128 256 512; do
+            iverilog -g2012 -s origin_scheduler_v053d4_tb -P origin_scheduler_v053d4_tb.D=$d -o /tmp/scheduler hardware/rtl/origin_multi_queue_v053d1.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d4.v hardware/tests/origin_scheduler_v053d4_tb.v
+            vvp /tmp/scheduler
+          done
