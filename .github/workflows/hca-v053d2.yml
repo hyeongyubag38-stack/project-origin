@@ -1,0 +1,18 @@
+name: ORIGIN HCA v0.5.3d.2 multi-port bitmap
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Multi-port bitmap RTL verification
+        run: |
+          set -e
+          for d in 8 16 64 128 256 512; do
+            iverilog -g2012 -s origin_multi_index_v053d2_tb -P origin_multi_index_v053d2_tb.D=$d -o /tmp/index hardware/rtl/origin_multi_queue_v053d1.v hardware/rtl/origin_multi_index_v053d2.v hardware/tests/origin_multi_index_v053d2_tb.v
+            vvp /tmp/index
+          done
