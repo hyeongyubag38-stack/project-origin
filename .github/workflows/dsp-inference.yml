@@ -38,13 +38,12 @@ jobs:
           EOF
       - name: Verify and compare candidates
         run: |
-          for variant in A B C D; do
+          for variant in A B C; do
             src=hardware/rtl/origin_mac_v08.v
             opts=""
             case "$variant" in
               B) src=/tmp/fused.v ;;
               C) src=/tmp/separate.v ;;
-              D) opts="-nodsp" ;;
             esac
             echo "===== VARIANT $variant ====="
             yosys -Q -T -p "read_verilog $src; synth -top origin_mac_v08; check -assert; write_verilog -noattr /tmp/test_netlist.v" > /tmp/generic.log
@@ -53,6 +52,9 @@ jobs:
             yosys -Q -T -p "read_verilog $src; synth_gowin $opts -top origin_mac_v08; check -assert; stat" > /tmp/dsp_$variant.log
             tail -65 /tmp/dsp_$variant.log
           done
+      - name: Logic-only control (generic synthesis)
+        run: |
+          yosys -Q -T -p 'read_verilog hardware/rtl/origin_mac_v08.v; synth -top origin_mac_v08; check -assert; stat'
       - name: Probe isolated multiplier inference
         run: |
           yosys -Q -T -p 'read_verilog /tmp/separate.v; synth_gowin -top origin_mul; check -assert; stat' > /tmp/mul.log
