@@ -1,0 +1,31 @@
+name: ORIGIN HCA accumulator optimization
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hardware/rtl/origin_hca_tagged_opt.v'
+      - 'hardware/tests/origin_hca_system_opt_tb.v'
+      - '.github/workflows/hca-opt.yml'
+permissions:
+  contents: read
+jobs:
+  rtl:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: |
+          set -e
+          for d in 8 16 64 128 256 512; do
+            iverilog -g2012 -s origin_hca_system_opt_tb -P origin_hca_system_opt_tb.D=$d -o /tmp/o hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hca_tagged_opt.v hardware/tests/origin_hca_system_opt_tb.v
+            vvp /tmp/o
+          done
+  mapping:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys
+      - run: |
+          yosys -Q -T -p 'read_verilog -sv hardware/rtl/origin_hca_tagged_opt.v; synth_xilinx -family xc7 -top origin_hca_tagged_opt -flatten; check -assert; stat' > mapping.log 2>&1 || { tail -100 mapping.log; exit 1; }
+          tail -100 mapping.log
