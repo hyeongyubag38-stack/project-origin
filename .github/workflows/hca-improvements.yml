@@ -5,6 +5,10 @@ on:
     paths:
       - 'hardware/rtl/origin_scheduler_v053d6.v'
       - 'hardware/rtl/origin_hca_tagged.v'
+      - 'hardware/rtl/origin_top_v1.v'
+      - 'hardware/rtl/origin_topology_v1.v'
+      - 'hardware/rtl/origin_adaptive_b34.v'
+      - 'hardware/rtl/origin_mac_v08.v'
       - 'hardware/rtl/origin_multi_queue_v053d5.v'
       - 'hardware/rtl/origin_multi_index_v053d2.v'
       - 'hardware/rtl/origin_hybrid_v053d3.v'
