@@ -1,0 +1,87 @@
+name: ORIGIN ACDP packing
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  packing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys iverilog
+      - name: Exhaustive signed arithmetic
+        run: |
+          python3 - <<'PY'
+          for w in (4,8):
+              s=2*w
+              mask=(1<<s)-1
+              r=range(-(1<<(w-1)),1<<(w-1))
+              n=0
+              for a in r:
+                  for b in r:
+                      for c in r:
+                          p=a*(b+(c<<s))
+                          lo=p&mask
+                          if lo>>(s-1): lo-=1<<s
+                          hi=(p-lo)>>s
+                          assert (lo,hi)==(a*b,a*c)
+                          n+=1
+              print('INT',w,n,'PASS')
+          PY
+      - name: Packed MAC RTL and synthesis
+        run: |
+          cat >/tmp/packed.v <<'EOF'
+          module packed_mac #(parameter W=4)(
+            input wire clk,reset,enable,
+            input wire signed [W-1:0] a,b0,b1,
+            output reg signed [31:0] acc0,acc1);
+            localparam S=2*W;
+            wire signed [3*W:0] low_b=b0;
+            wire signed [3*W:0] high_b=b1;
+            wire signed [3*W:0] packed_b=low_b+(high_b<<<S);
+            wire signed [4*W:0] p=a*packed_b;
+            wire signed [S-1:0] lo=p[S-1:0];
+            wire signed [S:0] hi_raw=p[4*W:S];
+            wire signed [S:0] hi=hi_raw+$signed({{S{1'b0}},lo[S-1]});
+            always @(posedge clk)
+              if(reset) begin acc0<=0; acc1<=0; end
+              else if(enable) begin acc0<=acc0+lo; acc1<=acc1+hi; end
+          endmodule
+          EOF
+          cat >/tmp/tb.v <<'EOF'
+          module tb;
+          parameter W=4;
+          reg clk=0,reset=1,enable=0;
+          always #5 clk=~clk;
+          reg signed [W-1:0] a,b0,b1;
+          wire signed [31:0] acc0,acc1;
+          reg signed [31:0] ref0=0,ref1=0;
+          integer i;
+          packed_mac dut(clk,reset,enable,a,b0,b1,acc0,acc1);
+          initial begin
+            a=0;b0=0;b1=0;
+            @(negedge clk); reset=0;
+            for(i=0;i<20000;i=i+1) begin
+              a=$random;b0=$random;b1=$random;
+              reset=(i%997==0);enable=(i%7!=0);
+              if(reset) begin ref0=0;ref1=0;end
+              else if(enable) begin ref0=ref0+a*b0;ref1=ref1+a*b1;end
+              @(posedge clk); #1;
+              if(acc0!==ref0 || acc1!==ref1) $fatal(1,"Mismatch W=%d i=%d",W,i);
+              @(negedge clk);
+            end
+            $display("PACKED MAC W=%d 20000 CASES PASS",W);
+            $finish;
+          end
+          endmodule
+          EOF
+          for w in 4 8; do
+            echo "===== INT$w PACKED MAC ====="
+            iverilog -g2012 -s tb -Ptb.W=$w -o /tmp/test /tmp/packed.v /tmp/tb.v
+            # Override DUT width through a generated testbench.
+            sed "s/packed_mac dut/packed_mac #(.W(W)) dut/" /tmp/tb.v >/tmp/testbench.v
+            iverilog -g2012 -s tb -Ptb.W=$w -o /tmp/test /tmp/packed.v /tmp/testbench.v
+            vvp /tmp/test
+            yosys -Q -T -p "read_verilog /tmp/packed.v; chparam -set W $w packed_mac; synth_xilinx -family xc7 -noiopad -top packed_mac; check -assert; stat" >/tmp/packed.log
+            tail -50 /tmp/packed.log
+          done
