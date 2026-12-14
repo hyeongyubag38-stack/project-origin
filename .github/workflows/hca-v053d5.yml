@@ -1,0 +1,18 @@
+name: ORIGIN HCA v0.5.3d.5 round robin
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  fairness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Round robin fairness RTL verification
+        run: |
+          set -e
+          for d in 8 16 64 128 256 512; do
+            iverilog -g2012 -s origin_multi_queue_v053d5_tb -P origin_multi_queue_v053d5_tb.D=$d -o /tmp/rr hardware/rtl/origin_multi_queue_v053d1.v hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/tests/origin_multi_queue_v053d5_tb.v
+            vvp /tmp/rr
+          done
