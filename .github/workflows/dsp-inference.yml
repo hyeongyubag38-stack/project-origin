@@ -1,0 +1,59 @@
+name: ORIGIN DSP inference
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  dsp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y yosys iverilog
+      - name: Inspect DSP support
+        run: |
+          yosys -V
+          yosys -Q -T -p 'help synth_gowin; help maccmap; help alumacc'
+      - name: Prepare inference candidates
+        run: |
+          cat > /tmp/fused.v <<'EOF'
+          module origin_mac_v08(input wire clk,reset,enable,input wire signed [7:0] a,b,output reg signed [31:0] accumulator);
+          always @(posedge clk)
+            if(reset) accumulator <= 0;
+            else if(enable) accumulator <= accumulator + a*b;
+          endmodule
+          EOF
+          cat > /tmp/separate.v <<'EOF'
+          (* keep_hierarchy = 1 *)
+          module origin_mul(input wire signed [7:0] a,b,output wire signed [15:0] p);
+          assign p=a*b;
+          endmodule
+          module origin_mac_v08(input wire clk,reset,enable,input wire signed [7:0] a,b,output reg signed [31:0] accumulator);
+          wire signed [15:0] p;
+          origin_mul mul(a,b,p);
+          always @(posedge clk)
+            if(reset) accumulator <= 0;
+            else if(enable) accumulator <= accumulator + {{16{p[15]}},p};
+          endmodule
+          EOF
+      - name: Verify and compare candidates
+        run: |
+          for variant in A B C D; do
+            src=hardware/rtl/origin_mac_v08.v
+            opts=""
+            case "$variant" in
+              B) src=/tmp/fused.v ;;
+              C) src=/tmp/separate.v ;;
+              D) opts="-nodsp" ;;
+            esac
+            echo "===== VARIANT $variant ====="
+            yosys -Q -T -p "read_verilog $src; synth -top origin_mac_v08; check -assert; write_verilog -noattr /tmp/test_netlist.v" > /tmp/generic.log
+            iverilog -g2012 -s origin_mac_v08_tb -o /tmp/mac_test /tmp/test_netlist.v hardware/tests/origin_mac_v08_tb.v
+            vvp /tmp/mac_test
+            yosys -Q -T -p "read_verilog $src; synth_gowin $opts -top origin_mac_v08; check -assert; stat" > /tmp/dsp_$variant.log
+            tail -65 /tmp/dsp_$variant.log
+          done
+      - name: Probe isolated multiplier inference
+        run: |
+          yosys -Q -T -p 'read_verilog /tmp/separate.v; synth_gowin -top origin_mul; check -assert; stat' > /tmp/mul.log
+          tail -50 /tmp/mul.log
