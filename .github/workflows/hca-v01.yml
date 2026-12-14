@@ -1,0 +1,106 @@
+name: ORIGIN HCA v0.1
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys iverilog
+      - name: Hybrid RTL and resource verification
+        run: |
+          cat >/tmp/hca.v <<'EOF'
+          module native(input clk,reset,en,input signed [7:0] a,b,output reg signed [21:0] q);
+            always @(posedge clk) if(reset) q<=0; else if(en) q<=q+a*b;
+          endmodule
+          module soft_mac(input clk,reset,en,input signed [7:0] a,b,output reg signed [21:0] q);
+            always @(posedge clk) if(reset) q<=0; else if(en) q<=q+a*b;
+          endmodule
+          module packed_pair(input clk,reset,en,input signed [7:0] a,b,c,output reg signed [21:0] q,r);
+            wire signed [24:0] b_ext=b,c_ext=c;
+            wire signed [24:0] packed_b=b_ext+(c_ext<<<16);
+            wire signed [32:0] p=a*packed_b;
+            wire signed [15:0] lo=p[15:0];
+            wire signed [16:0] hi=$signed(p[32:16])+$signed({16'b0,lo[15]});
+            always @(posedge clk) if(reset) begin q<=0;r<=0;end
+            else if(en) begin q<=q+lo;r<=r+hi;end
+          endmodule
+          module hca(input clk,reset,input [2:0] en,
+            input signed [7:0] a,b,c,d,e,f,g,
+            output signed [31:0] q0,q1,q2,q3,total);
+            wire signed [21:0] x,y,z,w;
+            native n(clk,reset,en[0],a,b,x);
+            packed_pair p(clk,reset,en[1],c,d,e,y,z);
+            soft_mac s(clk,reset,en[2],f,g,w);
+            assign q0=x;assign q1=y;assign q2=z;assign q3=w;
+            assign total=q0+q1+q2+q3;
+          endmodule
+          EOF
+          cat >/tmp/tb.v <<'EOF'
+          module tb;
+            reg clk=0,reset=1;
+            always #5 clk=~clk;
+            reg [2:0] en=0;
+            reg signed [7:0] a=0,b=0,c=0,d=0,e=0,f=0,g=0;
+            wire signed [31:0] q0,q1,q2,q3,total;
+            reg signed [31:0] r0,r1,r2,r3;
+            integer job,k,mode;
+            hca dut(clk,reset,en,a,b,c,d,e,f,g,q0,q1,q2,q3,total);
+            initial begin
+              for(job=0;job<512;job=job+1) begin
+                @(negedge clk);reset=1;en=0;r0=0;r1=0;r2=0;r3=0;
+                @(posedge clk);#1;
+                if({q0,q1,q2,q3,total}!==160'b0) $fatal(1,"reset");
+                mode=job%4;
+                for(k=0;k<64;k=k+1) begin
+                  @(negedge clk);reset=0;
+                  en=mode==0 ? 7 : mode==1 ? (k%7==0?0:7) : mode==2 ? (k%7+1) : 7;
+                  a=$random;b=$random;c=$random;d=$random;e=$random;f=$random;g=$random;
+                  if(mode==3) begin a=-128;b=-128;c=-128;d=-128;e=127;f=-128;g=-128;end
+                  if(en[0]) r0=r0+a*b;
+                  if(en[1]) begin r1=r1+c*d;r2=r2+c*e;end
+                  if(en[2]) r3=r3+f*g;
+                  @(posedge clk);#1;
+                  if(q0!==r0 || q1!==r1 || q2!==r2 || q3!==r3 || total!==(r0+r1+r2+r3))
+                    $fatal(1,"job=%d k=%d",job,k);
+                end
+              end
+              $display("HCA 512 jobs x 64 cycles / independent / reduction / masks / stalls / extremes PASS");
+              $finish;
+            end
+          endmodule
+          EOF
+          iverilog -g2012 -s tb -o /tmp/test /tmp/hca.v /tmp/tb.v
+          vvp /tmp/test
+          yosys -Q -T -p 'read_verilog /tmp/hca.v; synth -top hca; check -assert; write_verilog -noattr /tmp/generic.v' >/tmp/generic.log
+          iverilog -g2012 -s tb -o /tmp/test /tmp/generic.v /tmp/tb.v
+          vvp /tmp/test
+          for top in native packed_pair soft_mac; do
+            flag=""
+            if [ "$top" = soft_mac ]; then flag="-nodsp"; fi
+            echo "===== $top ====="
+            yosys -Q -T -p "read_verilog /tmp/hca.v; synth_xilinx -family xc7 -noiopad $flag -top $top; check -assert; stat; write_json /tmp/$top.json; write_verilog -noattr /tmp/$top.v" >/tmp/$top.log
+            tail -30 /tmp/$top.log
+          done
+          echo "===== HCA integrated mapped modules ====="
+          # Link separately mapped engines, preserving the explicit LUT-only engine.
+          yosys -Q -T -p 'read_verilog /tmp/hca.v; delete native packed_pair soft_mac; read_verilog -lib +/xilinx/cells_sim.v; read_verilog /tmp/native.v /tmp/packed_pair.v /tmp/soft_mac.v; synth_xilinx -family xc7 -noiopad -top hca; check -assert; stat; write_json /tmp/hca.json' >/tmp/hca.log
+          tail -65 /tmp/hca.log
+          python3 - <<'PY'
+          import json,collections
+          for top,expected in [('native',1),('packed_pair',1),('soft_mac',0),('hca',2)]:
+              modules=json.load(open('/tmp/'+top+'.json'))['modules']
+              def count(name):
+                  result=collections.Counter()
+                  for cell in modules[name].get('cells',{}).values():
+                      t=cell['type']
+                      if t in ('native','packed_pair','soft_mac') and t in modules:
+                          result.update(count(t))
+                      else: result[t]+=1
+                  return result
+              c=count(top)
+              print(top,dict(c),'DSP',c['DSP48E1'],'EXPECTED',expected)
+              assert c['DSP48E1']==expected
+          PY
