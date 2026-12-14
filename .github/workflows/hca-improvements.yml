@@ -1,0 +1,44 @@
+name: ORIGIN HCA improvements
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hardware/rtl/origin_scheduler_v053d6.v'
+      - 'hardware/rtl/origin_hca_tagged.v'
+      - 'hardware/rtl/origin_multi_queue_v053d5.v'
+      - 'hardware/rtl/origin_multi_index_v053d2.v'
+      - 'hardware/rtl/origin_hybrid_v053d3.v'
+      - 'hardware/tests/origin_scheduler_v053d6_tb.v'
+      - 'hardware/tests/origin_hca_system_tb.v'
+      - '.github/workflows/hca-improvements.yml'
+permissions:
+  contents: read
+jobs:
+  rtl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Pipeline and tagged results
+        run: |
+          set -e
+          src="hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hca_tagged.v"
+          for d in 8 16 64 128 256 512; do
+            iverilog -g2012 -s origin_scheduler_v053d6_tb -P origin_scheduler_v053d6_tb.D=$d -o /tmp/s $src hardware/tests/origin_scheduler_v053d6_tb.v
+            vvp /tmp/s
+            iverilog -g2012 -s origin_hca_system_tb -P origin_hca_system_tb.D=$d -o /tmp/h $src hardware/tests/origin_hca_system_tb.v
+            vvp /tmp/h
+          done
+  synthesis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys
+      - name: Small scheduler synthesis diagnostic
+        run: |
+          yosys -p 'read_verilog -sv hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hca_tagged.v; hierarchy -top origin_hca_system -chparam DEPTH 8; proc; opt; check -assert; stat'
+      - name: Legacy top elaboration diagnostic
+        run: |
+          yosys -p 'read_verilog -sv hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_top_v1.v; hierarchy -check -top origin_top_v1; proc; check -assert; stat'
