@@ -14,9 +14,10 @@ module origin_hca_tagged #(parameter DEST=16, DW=$clog2(DEST))(
  assign products[g*32+:16]=lo;
  assign products[g*32+16+:16]=hi;
  end
- for(g=0;g<2;g=g+1) begin: soft
+ for(g=0;g<2;g=g+1) begin: lut_lane
  wire signed [7:0] a=operands[96+g*16+:8], b=operands[104+g*16+:8];
- (* use_dsp="no" *) wire signed [15:0] p=a*b;
+ (* use_dsp="no" *) wire signed [15:0] p;
+ assign p=a*b;
  assign products[128+g*16+:16]=p;
  end endgenerate
  assign batch_ready=!reset&&!clear;
