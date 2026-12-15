@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources && sudo apt-get install -y iverilog
       - run: |
           for d in 8 16 32 64 128 256 512; do
             iverilog -g2012 -s origin_rcs_index_tb -Porigin_rcs_index_tb.D=$d -o /tmp/rcs hardware/rtl/origin_rcs_index.v hardware/tests/origin_rcs_index_tb.v
@@ -27,7 +27,7 @@ jobs:
         merge: [0, 1]
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y yosys
+      - run: sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources && sudo apt-get install -y yosys
       - run: |
           yosys -Q -T -p "read_verilog -sv hardware/rtl/origin_rcs_index.v; hierarchy -check -top origin_rcs_index -chparam DEPTH ${{ matrix.depth }} -chparam MERGE ${{ matrix.merge }}; synth_xilinx -nodsp -family xc7 -top origin_rcs_index -flatten; check -assert; stat" > mapping.log 2>&1 || { tail -100 mapping.log; exit 1; }
           tail -100 mapping.log
