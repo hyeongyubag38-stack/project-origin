@@ -19,7 +19,9 @@ module origin_banked_mem_v2b_tb;
  @(negedge clk);
  end
  for(i=0;i<L;i=i+1) if(count[i]!=100) $fatal(1,"fairness count");
- rv='1;ra=0;ready=0;@(posedge clk);#1;
+ rv=0;ready='1;@(posedge clk);#1;
+ if(sv!=0) $fatal(1,"drain before broadcast");
+ @(negedge clk);rv='1;ra=0;ready=0;@(posedge clk);#1;
  if(sv!='1||err!=0) $fatal(1,"broadcast");
  saved=sd;held=sv;
  @(negedge clk);ra='1;rb='1;
