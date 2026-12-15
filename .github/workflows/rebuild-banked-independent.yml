@@ -1,0 +1,25 @@
+name: ORIGIN R03.2c Independent Banks
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hardware/rtl/origin_banked_mem_v2c.v'
+      - 'hardware/tests/origin_banked_mem_v2c_tb.v'
+      - '.github/workflows/rebuild-banked-independent.yml'
+jobs:
+  rtl:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get install -y iverilog yosys
+      - run: |
+          set -e
+          for cfg in '1 1 1' '2 31 4' '3 31 5' '4 256 8' '8 512 16'; do
+            read -r b d l <<< "$cfg"
+            iverilog -g2012 -s origin_banked_mem_v2c_tb -Porigin_banked_mem_v2c_tb.B=$b -Porigin_banked_mem_v2c_tb.D=$d -Porigin_banked_mem_v2c_tb.L=$l -o /tmp/ind hardware/rtl/origin_banked_mem_v2c.v hardware/tests/origin_banked_mem_v2c_tb.v
+            vvp /tmp/ind
+          done
+      - run: |
+          yosys -p 'read_verilog -sv hardware/rtl/origin_banked_mem_v2c.v; chparam -set DEPTH 2048 origin_banked_mem_v2c; synth_xilinx -family xc7 -top origin_banked_mem_v2c; check -assert; stat'
