@@ -1,0 +1,18 @@
+name: ORIGIN HYB aligned
+on:
+  push:
+    paths:
+      - 'hardware/rtl/origin_hyb_aligned.v'
+      - 'hardware/tests/origin_hyb_aligned_tb.v'
+      - '.github/workflows/hyb-aligned.yml'
+  workflow_dispatch:
+jobs:
+  rtl:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog yosys
+      - run: |
+          iverilog -g2012 -s origin_hyb_aligned_tb -o /tmp/hyb hardware/rtl/origin_hyb_aligned.v hardware/tests/origin_hyb_aligned_tb.v
+          vvp /tmp/hyb
+          yosys -p 'read_verilog hardware/rtl/origin_hyb_aligned.v; synth_xilinx -family xc7 -top origin_hyb_aligned; check -assert; stat'
