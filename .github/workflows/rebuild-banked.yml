@@ -1,0 +1,41 @@
+name: ORIGIN R03.2 Banked Memory
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hardware/rtl/origin_banked_mem_v2.v'
+      - 'hardware/tests/origin_banked_mem_v2_tb.v'
+      - '.github/workflows/rebuild-banked.yml'
+jobs:
+  rtl:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get install -y iverilog
+      - run: |
+          set -e
+          for cfg in '1 1 1' '2 31 4' '3 64 5' '4 256 8' '8 512 16'; do
+            read -r b d l <<< "$cfg"
+            iverilog -g2012 -s origin_banked_mem_v2_tb -Porigin_banked_mem_v2_tb.B=$b -Porigin_banked_mem_v2_tb.D=$d -Porigin_banked_mem_v2_tb.L=$l -o /tmp/banked hardware/rtl/origin_banked_mem_v2.v hardware/tests/origin_banked_mem_v2_tb.v
+            vvp /tmp/banked
+          done
+  mapping:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        banks: [2, 4, 8]
+        depth: [256, 2048]
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get install -y yosys
+      - run: |
+          set -o pipefail
+          yosys -p 'read_verilog -sv hardware/rtl/origin_banked_mem_v2.v; chparam -set BANKS ${{ matrix.banks }} -set DEPTH ${{ matrix.depth }} origin_banked_mem_v2; synth_xilinx -family xc7 -flatten -top origin_banked_mem_v2; check -assert; stat' | tee mapping.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: banked-${{ matrix.banks }}-${{ matrix.depth }}
+          path: mapping.log
