@@ -1,0 +1,36 @@
+name: ORIGIN Scaling Benchmark v0.1
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/origin-scaling.yml'
+jobs:
+  mapping:
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        capacity: [8, 16, 32, 64, 128, 256, 512]
+        variant: [prefix, distributed]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys
+      - env:
+          V: ${{ matrix.variant }}
+          D: ${{ matrix.capacity }}
+        run: |
+          if [ "$V" = prefix ]; then P=DEPTH; else P=LOCAL_DEPTH; D=$((D/2)); fi
+          yosys -Q -T -p "read_verilog -sv hardware/rtl/origin_scheduler_distributed.v hardware/rtl/origin_scheduler_prefix.v hardware/rtl/origin_queue_prefix.v hardware/rtl/origin_hybrid_narrow.v; hierarchy -check -top origin_scheduler_$V -chparam $P $D; synth_xilinx -nodsp -family xc7 -top origin_scheduler_$V -flatten; check -assert; stat" > mapping.log 2>&1 || { tail -100 mapping.log; exit 1; }
+          tail -100 mapping.log
+          awk '/^[[:space:]]+LUT[1-6][[:space:]]+[0-9]+$/ {a[$1]=$2} /^[[:space:]]+(FDRE|CARRY4)[[:space:]]+[0-9]+$/ {a[$1]=$2} END {for(k in a) print k,a[k]}' mapping.log > resources.txt
+          cat resources.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scaling-${{ matrix.variant }}-${{ matrix.capacity }}
+          path: |
+            mapping.log
+            resources.txt
+          retention-days: 90
