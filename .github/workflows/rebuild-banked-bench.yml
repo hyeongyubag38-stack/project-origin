@@ -1,0 +1,35 @@
+name: ORIGIN R03.2d Memory Benchmark
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hardware/tests/origin_banked_bench_tb.v'
+      - '.github/workflows/rebuild-banked-bench.yml'
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        banks: [2, 4, 8, 16, 32]
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get install -y iverilog
+      - run: |
+          set -eo pipefail
+          b=${{ matrix.banks }}
+          for p in 0 1 2 3; do
+            for s in 0 1 2 3; do
+              for seed in 1 2; do
+                for v in 0 1; do
+                  iverilog -g2012 -s origin_banked_bench_tb -Porigin_banked_bench_tb.B=$b -Porigin_banked_bench_tb.L=$((2*b)) -Porigin_banked_bench_tb.PROFILE=$p -Porigin_banked_bench_tb.STALL=$s -Porigin_banked_bench_tb.SEED=$seed -Porigin_banked_bench_tb.VERSION=$v -o /tmp/bench hardware/rtl/origin_banked_mem_v2b.v hardware/rtl/origin_banked_mem_v2c.v hardware/tests/origin_banked_bench_tb.v
+                  vvp /tmp/bench | tee -a results.txt
+                done
+              done
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: memory-bench-${{ matrix.banks }}
+          path: results.txt
