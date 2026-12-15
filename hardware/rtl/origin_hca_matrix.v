@@ -11,7 +11,7 @@ module origin_hca_matrix #(parameter DEPTH=64)(
  wire [11:0] accept;
  wire idle;
  assign ready=state==0;
- origin_hca_system #(.DEPTH(DEPTH)) engine(clk,reset,1'b1,state==1,pending,tasks,accept,result,idle);
+ origin_hca_system_opt #(.DEPTH(DEPTH)) engine(clk,reset,1'b1,state==1,pending,tasks,accept,result,idle);
  integer i,t,row,col,kk;
  always @(posedge clk) begin
  if(reset) begin state<=0;done<=0;pending<=0;cursor<=0;k<=0;a<=0;b<=0;tasks<=0;end
@@ -21,8 +21,8 @@ module origin_hca_matrix #(parameter DEPTH=64)(
  0: if(start && k_len>0 && k_len<=64) begin a<=matrix_a;b<=matrix_b;k<=k_len;cursor<=0;state<=1;end
  1: state<=2;
  2: begin
- if(pending!=0) pending<=pending & ~accept;
- else if(cursor==16*k) state<=3;
+ if((pending & ~accept)!=0) pending<=pending & ~accept;
+ else if(cursor==16*k) begin pending<=0;state<=3;end
  else begin
  for(i=0;i<12;i=i+1) begin
  t=cursor+i;row=(t%16)/4;col=t%4;kk=t/16;
