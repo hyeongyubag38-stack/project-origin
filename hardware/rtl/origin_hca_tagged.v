@@ -42,8 +42,13 @@ module origin_hca_system #(parameter DEPTH=16,DEST=16,AW=$clog2(DEPTH))(
  wire [3:0] packed_mode;
  wire [AW:0] count;
  wire [11:0] ready_internal;
- assign idle=(count==0)&&!issue_valid;
- assign in_ready=clear?12'b0:ready_internal;
- origin_scheduler_v053d6 #(.DEPTH(DEPTH)) scheduler(clk,reset,fast_enable,clear?12'b0:in_valid,in_data,ready_internal,issue_ready,issue_valid,tv,tasks,operands,packed_mode,count);
- origin_hca_tagged #(.DEST(DEST)) compute(clk,reset,clear&&idle,issue_valid,issue_ready,tv,tasks,operands,packed_mode,sums);
+ reg clear_pending;
+ wire drained=(count==0)&&!issue_valid;
+ wire clearing=clear||clear_pending;
+ wire block_input=reset||clearing;
+ always @(posedge clk) if(reset) clear_pending<=0; else clear_pending<=clearing&&!drained;
+ assign idle=drained&&!block_input;
+ assign in_ready=block_input?12'b0:ready_internal;
+ origin_scheduler_v053d6 #(.DEPTH(DEPTH)) scheduler(clk,reset,fast_enable,block_input?12'b0:in_valid,in_data,ready_internal,issue_ready,issue_valid,tv,tasks,operands,packed_mode,count);
+ origin_hca_tagged #(.DEST(DEST)) compute(clk,reset,clearing&&drained,issue_valid,issue_ready,tv,tasks,operands,packed_mode,sums);
 endmodule
