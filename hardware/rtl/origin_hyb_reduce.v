@@ -15,7 +15,8 @@ end
 generate for(l=0;l<10;l=l+1)begin:g_dest
  always @(posedge clk)dq[4*l+:4]<=tasks[32*l+16+:4];
 end endgenerate
-wire [179:0] folded;wire [159:0] targets;
+localparam FOLD_WIDTH=16+$clog2(5);
+wire [10*FOLD_WIDTH-1:0] folded;wire [159:0] targets;
 generate for(l=0;l<10;l=l+1)begin:g_fold
  localparam BASE=l<5?0:5;
  wire [4:0] same;wire signed [15:0] term[0:4];
@@ -26,20 +27,20 @@ generate for(l=0;l<10;l=l+1)begin:g_fold
  else assign term[j]=same[j]?pq[16*(BASE+j)+:16]:16'b0;
  end
  localparam [4:0] EARLIER=(1<<(l-BASE))-1;
- reg signed [17:0] subtotal;reg [15:0] target;
+ reg signed [FOLD_WIDTH-1:0] subtotal;reg [15:0] target;
  always @(posedge clk)begin
  subtotal<=term[0]+term[1]+term[2]+term[3]+term[4];
  target<=vq[l]&&!(|(same&EARLIER))?(16'b1<<dq[4*l+:4]):16'b0;
  end
- assign folded[18*l+:18]=subtotal;assign targets[16*l+:16]=target;
+ assign folded[FOLD_WIDTH*l+:FOLD_WIDTH]=subtotal;assign targets[16*l+:16]=target;
 end
 for(d=0;d<16;d=d+1)begin:g_sum
- wire [17:0] sel[0:9];
+ wire [FOLD_WIDTH-1:0] sel[0:9];
  for(l=0;l<10;l=l+1)begin:g_route
- assign sel[l]=targets[16*l+d]?folded[18*l+:18]:18'b0;
+ assign sel[l]=targets[16*l+d]?folded[FOLD_WIDTH*l+:FOLD_WIDTH]:{FOLD_WIDTH{1'b0}};
  end
- wire signed [17:0] lo=sel[0]|sel[1]|sel[2]|sel[3]|sel[4];
- wire signed [17:0] hi=sel[5]|sel[6]|sel[7]|sel[8]|sel[9];
+ wire signed [FOLD_WIDTH-1:0] lo=sel[0]|sel[1]|sel[2]|sel[3]|sel[4];
+ wire signed [FOLD_WIDTH-1:0] hi=sel[5]|sel[6]|sel[7]|sel[8]|sel[9];
  reg signed [31:0] acc;
  always @(posedge clk)if(reset||clear)acc<=0;else if(sv)acc<=acc+lo+hi;
  assign result[32*d+:32]=acc;
