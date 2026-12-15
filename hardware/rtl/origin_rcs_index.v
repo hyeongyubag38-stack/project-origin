@@ -4,7 +4,7 @@ module origin_rcs_index #(parameter DEPTH=16, AW=$clog2(DEPTH), PORTS=4, MERGE=1
  input wire [PORTS*AW-1:0] update_slot,
  input wire [PORTS*8-1:0] update_key,
  input wire [7:0] query_a,query_b,
- output wire [DEPTH-1:0] matches
+ output wire [DEPTH-1:0] match_mask
 );
  reg [DEPTH-1:0] rows[0:255];
  integer k,p;
@@ -29,5 +29,5 @@ module origin_rcs_index #(parameter DEPTH=16, AW=$clog2(DEPTH), PORTS=4, MERGE=1
  end
  end
  end
- assign matches=rows[query_a]|rows[query_b];
+ assign match_mask=rows[query_a]|rows[query_b];
 endmodule
