@@ -1,0 +1,23 @@
+name: ORIGIN R03.1 Layout
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hardware/rtl/origin_layout_v2.v'
+      - 'hardware/tests/origin_layout_v2_tb.v'
+      - '.github/workflows/rebuild-layout.yml'
+jobs:
+  rtl:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get install -y iverilog
+      - run: |
+          set -e
+          for cfg in '1 1 1 1' '2 2 7 1' '4 4 64 2' '3 5 31 3' '8 8 128 4' '16 16 128 8'; do
+            read -r r c k b <<< "$cfg"
+            iverilog -g2012 -s origin_layout_v2_tb -Porigin_layout_v2_tb.R=$r -Porigin_layout_v2_tb.C=$c -Porigin_layout_v2_tb.K=$k -Porigin_layout_v2_tb.B=$b -o /tmp/layout hardware/rtl/origin_layout_v2.v hardware/tests/origin_layout_v2_tb.v
+            vvp /tmp/layout
+          done
