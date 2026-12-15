@@ -1,0 +1,44 @@
+name: ORIGIN Rebuild R02
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/rebuild-r02.yml'
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git ls-files 'hardware/**' '.github/workflows/**' > inventory.txt
+          wc -l inventory.txt
+          cat inventory.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-inventory
+          path: inventory.txt
+  mapping:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        module: [origin_queue_prefix, origin_hybrid_narrow, origin_rcs_index]
+        depth: [8, 16, 32, 64]
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get install -y yosys
+      - run: |
+          set -e
+          m=${{ matrix.module }}
+          d=${{ matrix.depth }}
+          yosys -Q -T -p "read_verilog -sv hardware/rtl/$m.v; hierarchy -check -top $m -chparam DEPTH $d; synth_xilinx -nodsp -family xc7 -top $m -flatten; check -assert; stat" > mapping.log 2>&1 || { tail -100 mapping.log; exit 1; }
+          tail -100 mapping.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r02-${{ matrix.module }}-${{ matrix.depth }}
+          path: mapping.log
