@@ -1,0 +1,46 @@
+name: ORIGIN HYB03 priority comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hardware/rtl/*hyb03.v'
+      - 'hardware/tests/*hyb03_tb.v'
+      - '.github/workflows/hyb03.yml'
+permissions:
+  contents: read
+jobs:
+  rtl:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [hyb03]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - env:
+          V: ${{ matrix.variant }}
+        run: |
+          set -e
+          for d in 8 16 64 128; do
+            iverilog -g2012 -s origin_scheduler_${V}_tb -P origin_scheduler_${V}_tb.D=$d -o /tmp/q hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hybrid_narrow.v hardware/rtl/origin_queue_${V}.v hardware/rtl/origin_scheduler_${V}.v hardware/tests/origin_scheduler_${V}_tb.v
+            vvp /tmp/q
+          done
+  mapping:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [prefix, hyb03]
+        depth: [8, 16]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys
+      - env:
+          V: ${{ matrix.variant }}
+          D: ${{ matrix.depth }}
+        run: |
+          yosys -Q -T -p "read_verilog -sv hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_hybrid_narrow.v hardware/rtl/origin_queue_prefix.v hardware/rtl/origin_queue_hyb03.v hardware/rtl/origin_scheduler_narrow.v hardware/rtl/origin_scheduler_prefix.v hardware/rtl/origin_scheduler_hyb03.v; hierarchy -check -top origin_scheduler_$V -chparam DEPTH $D; synth_xilinx -nodsp -family xc7 -top origin_scheduler_$V -flatten; check -assert; stat" > mapping.log 2>&1 || { tail -100 mapping.log; exit 1; }
+          tail -100 mapping.log
