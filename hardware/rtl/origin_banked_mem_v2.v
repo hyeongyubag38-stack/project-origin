@@ -1,0 +1,74 @@
+// R03.2a: synchronous banked memory, read coalescing, per-bank arbitration.
+// One write and one read per bank per cycle; same-address write stalls read.
+module origin_banked_mem_v2 #(
+ parameter BANKS=4, DEPTH=256, LANES=8, DATA_W=8,
+ parameter BW=(BANKS>1?$clog2(BANKS):1),
+ parameter AW=(DEPTH>1?$clog2(DEPTH):1),
+ parameter LW=(LANES>1?$clog2(LANES):1)
+)(
+ input clk,reset,
+ input [BANKS-1:0] wr_valid,
+ input [BANKS*AW-1:0] wr_addr,
+ input [BANKS*DATA_W-1:0] wr_data,
+ output wire [BANKS-1:0] wr_ready,
+ input [LANES-1:0] rd_valid,
+ input [LANES*BW-1:0] rd_bank,
+ input [LANES*AW-1:0] rd_addr,
+ output reg [LANES-1:0] rd_ready,
+ output reg [LANES-1:0] rsp_valid,
+ output reg [LANES*DATA_W-1:0] rsp_data
+);
+ wire [BANKS*DATA_W-1:0] bank_data;
+ wire [BANKS-1:0] read_en;
+ wire [BANKS*AW-1:0] read_addr;
+ reg [LANES*BW-1:0] rsp_bank;
+ genvar b;
+ generate for(b=0;b<BANKS;b=b+1) begin: banks
+   reg [DATA_W-1:0] mem[0:DEPTH-1];
+   reg [DATA_W-1:0] q;
+   reg [LW-1:0] cursor;
+   reg found;
+   reg [AW-1:0] addr;
+   reg [LW-1:0] winner;
+   integer i,p;
+   assign wr_ready[b]=!reset && wr_addr[b*AW+:AW]<DEPTH;
+   always @* begin
+     found=0;addr=0;winner=0;p=0;
+     for(i=0;i<LANES;i=i+1) begin
+       p=(cursor+i)%LANES;
+       if(!found && !reset && rd_valid[p] && rd_bank[p*BW+:BW]==b &&
+          rd_addr[p*AW+:AW]<DEPTH &&
+          !(wr_valid[b]&&wr_ready[b]&&wr_addr[b*AW+:AW]==rd_addr[p*AW+:AW])) begin
+         found=1;addr=rd_addr[p*AW+:AW];winner=p;
+       end
+     end
+   end
+   assign read_en[b]=found;
+   assign read_addr[b*AW+:AW]=addr;
+   assign bank_data[b*DATA_W+:DATA_W]=q;
+   always @(posedge clk) begin
+     if(wr_valid[b]&&wr_ready[b]) mem[wr_addr[b*AW+:AW]]<=wr_data[b*DATA_W+:DATA_W];
+     if(found) q<=mem[addr];
+     if(reset) cursor<=0;
+     else if(found) cursor<=winner==LANES-1?0:winner+1'b1;
+   end
+ end endgenerate
+ integer l;
+ always @* begin
+   rd_ready=0;
+   for(l=0;l<LANES;l=l+1)
+     if(!reset && rd_valid[l] && rd_bank[l*BW+:BW]<BANKS)
+       if(read_en[rd_bank[l*BW+:BW]] && rd_addr[l*AW+:AW]==read_addr[rd_bank[l*BW+:BW]*AW+:AW])
+         rd_ready[l]=1;
+ end
+ always @(posedge clk) begin
+   if(reset) begin rsp_valid<=0;rsp_bank<=0;end
+   else begin rsp_valid<=rd_ready; rsp_bank<=rd_bank;end
+ end
+ integer j;
+ always @* begin
+   rsp_data=0;
+   for(j=0;j<LANES;j=j+1)
+     if(rsp_valid[j]) rsp_data[j*DATA_W+:DATA_W]=bank_data[rsp_bank[j*BW+:BW]*DATA_W+:DATA_W];
+ end
+endmodule
