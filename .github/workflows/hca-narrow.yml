@@ -1,0 +1,42 @@
+name: ORIGIN HCA narrow scheduler
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/hca-narrow.yml'
+      - 'hardware/rtl/origin_*narrow.v'
+      - 'hardware/tests/origin_scheduler_narrow_tb.v'
+permissions:
+  contents: read
+jobs:
+  rtl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: |
+          set -e
+          src="hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hybrid_compact.v hardware/rtl/origin_hybrid_narrow.v hardware/rtl/origin_scheduler_compact.v hardware/rtl/origin_scheduler_narrow.v"
+          for d in 8 16 64 128 256 512; do
+            iverilog -g2012 -s origin_scheduler_narrow_tb -P origin_scheduler_narrow_tb.D=$d -o /tmp/c $src hardware/tests/origin_scheduler_narrow_tb.v
+            vvp /tmp/c
+          done
+  mapping:
+    strategy:
+      fail-fast: false
+      matrix:
+        top: [origin_scheduler_narrow]
+        depth: [8, 16]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys
+      - env:
+          TOP: ${{ matrix.top }}
+          DEPTH: ${{ matrix.depth }}
+        run: |
+          src="hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hybrid_compact.v hardware/rtl/origin_hybrid_narrow.v hardware/rtl/origin_scheduler_compact.v hardware/rtl/origin_scheduler_narrow.v"
+          yosys -Q -T -p "read_verilog -sv $src; hierarchy -check -top $TOP -chparam DEPTH $DEPTH; synth_xilinx -nodsp -family xc7 -top $TOP -flatten; check -assert; stat" > mapping.log 2>&1 || { tail -100 mapping.log; exit 1; }
+          tail -100 mapping.log
