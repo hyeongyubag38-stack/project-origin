@@ -1,0 +1,19 @@
+name: ORIGIN HYB dispatch
+on:
+  push:
+    paths:
+      - 'hardware/rtl/origin_hyb_dispatch.v'
+      - 'hardware/tests/origin_hyb_dispatch_tb.v'
+      - '.github/workflows/hyb-dispatch.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog yosys
+      - run: |
+          SRC="hardware/rtl/origin_hyb_dispatch.v hardware/rtl/origin_hyb_aligned.v hardware/rtl/origin_scheduler_prefix.v hardware/rtl/origin_queue_prefix.v hardware/rtl/origin_hybrid_narrow.v"
+          iverilog -g2012 -s origin_hyb_dispatch_tb -o /tmp/dispatch $SRC hardware/tests/origin_hyb_dispatch_tb.v
+          vvp /tmp/dispatch
+          yosys -p "read_verilog -sv $SRC; hierarchy -check -top origin_hyb_dispatch -chparam DEPTH 8; synth_xilinx -nodsp -family xc7 -top origin_hyb_dispatch -flatten; check -assert; stat"
