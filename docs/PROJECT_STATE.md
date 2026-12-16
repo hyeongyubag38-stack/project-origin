@@ -1,0 +1,108 @@
+# ORIGIN — 개발 상태 및 새 채팅 인수인계
+
+갱신: 2026-12-17 (KST)  
+검토 기준 main 코드: [577975a](https://github.com/hyeongyubag38-stack/project-origin/commit/577975abb52cf71fe138e66abb44f5070f863b14) (2026-12-16 10:58 KST). 문서 커밋과 RTL 기준 커밋을 구분한다.
+
+## 0. 새 개발 세션에서 먼저 읽을 것
+
+이 문서 → 최신 main 커밋/변경 파일 → 해당 RTL과 testbench → 해당 커밋의 Actions 로그 순서로 확인한다. 이전 대화에 의존하지 않는다. 이 문서는 기준 시점의 스냅샷이며 GitHub 최신 코드/실행 로그가 우선한다. 기능 검증, 합성 자원, 성능 비교, 실제 FPGA 측정을 서로 구분한다. 사용자와 다음 수정 범위를 합의한 후 RTL을 변경한다. 기존 정상 동작 경로를 보존하고 실험 구현은 별도로 비교한다.
+
+## 1. 목표와 설계 철학
+
+PROJECT ORIGIN은 자체 AI 모델/소형 LLM과 독자적인 AI 연산 하드웨어를 장기적으로 개발하고 통합하려는 프로젝트다. 현재 저장소는 주로 Verilog RTL, 시뮬레이션, FPGA 합성 및 스케줄러/메모리 실험이다. 완성 GPU나 실물 칩은 아니다.
+
+- 연산 유닛 숫자뿐 아니라 유효 MAC 활용률, 전송/연산 중첩, 입력 대역폭, 자원당 처리량을 함께 개선한다.
+- 작은 연산 타일의 독립 실행과 협력, 동적 작업 분배, 피연산자 재사용, 병렬 메모리 접근을 고려한다. 과거 8×8 타일 4개 대 16×16 논의는 확장 아이디어이지 현재 구현 크기가 아니다.
+- 고정 좌표/특정 워크로드에만 맞춘 최적화를 피한다. 파라미터화와 확장성을 검증하되 아직 필요 없는 복잡성을 넣지 않는다.
+- 정체된 뱅크 때문에 다른 뱅크가 멈추지 않도록 한다. 모든 뱅크가 정체된 경우에는 독립 제어만으로 전진을 보장할 수 없다.
+- 성능 개선을 선언하기 전에 동일한 조건에서 기준 구현과 비교하고 정확성, 보존성, backpressure 및 경계 조건을 먼저 검증한다.
+- 초기 개발 제약: 노트북 중심, 실물 FPGA 미보유, 예산 없이 시작. 현재 환경 변경 여부는 미확인. Icarus Verilog/Yosys와 GitHub Actions를 활용한다.
+
+## 2. 개발 흐름과 코드 지도
+
+| 단계 | 역할 / 근거 |
+|---|---|
+| 초기 MAC → A/B 계열 | MAC, systolic, prefetch, buffer/double buffer, adaptive allocation, Split-K, topology, auto 정책. `origin_mac_v08.v`, `origin_adaptive_b34.v`, `origin_auto_b36.v` 등 |
+| ORIGIN v1.0 | 16 INT8 MAC, INT32 누산, 네 2×2 타일, 1024B 논리 입력 메모리, 4/8/16 B/clock. `origin_top_v1.v`. [기존 릴리스 문서](ORIGIN_v1.0.md) 보존 |
+| ACDP / HCA | DSP packing/누산 최적화, 태그 기반 임의 목적지 누산, 작업 큐 및 매칭. `origin_hca_tagged.v`, `origin_hca_tagged_opt.v`, `origin_hca_matrix.v` |
+| HCA v0.5.1~v0.5.3 | Python 스케줄러 실험 → hardware task queue → operand index → parallel matching → multi-port queue/index/hybrid dispatch/round-robin/integrated scheduler. `experiments/`, `origin_multi_queue_v053d5.v`, `origin_multi_index_v053d2.v`, `origin_hybrid_v053d3.v`, `origin_scheduler_v053d6.v` |
+| HYB | compact/narrow/age/prefix/distributed 등 스케줄러 변형, 임의 목적지 reduction, stall lock, 공정성. `origin_hyb_reduce.v`, `origin_scheduler_distributed.v` 등 |
+| RCS v0.4 | 다중 갱신 관계 인덱스 / 병합 mask vs sequential reference. `origin_rcs_index.v`, `benchmarks/origin_rcs_v01.py`, `rcs-v04.yml` |
+| R02 | 독립 queue/matcher/index 합성과 저장소 inventory ([99cd06d](https://github.com/hyeongyubag38-stack/project-origin/commit/99cd06d265d1e7babec83686217dd02dbeb051e6)) |
+| R03.1 | 파라미터화 layout 기반, `origin_layout_v2.v` |
+| R03.2a/b/c/d | banked memory → 응답 flow control/edge tests → 독립 bank response/status → 고정 workload 비교 |
+| REV01 / REV01.1 | 외부 피드백 반영: signed range, clear barrier, continuous matrix feed, optimized engine 회귀 및 경계 검증 |
+| R04.1 / R04.1a | stable-slot relational age queue 실험 및 동등성/합성 비교. **현재 기준 최신 단계** |
+
+기본 디렉터리: `hardware/rtl/` (RTL), `hardware/tests/` (testbenches), `.github/workflows/` (실행 방법/CI), `experiments/` (스케줄링 실험), `benchmarks/` (비교). 여러 세대가 공존하며 최신 파일이 모두 하나의 통합 top에 연결된 것은 아니다.
+
+## 3. 최신 RTL에서 확인한 구조
+
+### HCA/REV 경로
+- `origin_scheduler_v053d6.v`: 기본 DEPTH=16, IN=12. multi_queue_v053d5, multi_index_v053d2, hybrid_v053d3을 연결한다. 최대 10개 task를 issue하며 pending/held_mask로 backpressure 동안 선택을 유지하고 실제 issue handshake에서 retire한다.
+- `origin_hca_tagged_opt.v`: 네 packed multiplier 경로(각 최대 두 INT8 product)와 두 Booth/CSA LUT lane, 최대 10개 product를 16개 기본 destination에 누산한다. 목적지별 signed 20-bit balanced reduction 후 32-bit 누산. DSP 개수의 실제 구현 여부는 합성 로그를 별도로 확인해야 한다.
+- `origin_hca_system_opt`: clear 또는 clear_pending 동안 입력을 차단하고 queue/issue drain 완료 후 clear한다. `origin_hyb_reduce.v`는 두 그룹(각 5 lane)의 signed 19-bit subtotal을 사용, N+2 누산, reset/clear로 파이프라인 flush한다.
+- `origin_queue_rel_v1.v`는 이 integrated scheduler에 연결된 교체품이 아니라 별도 실험이다.
+
+### R03.2c banked memory
+`origin_banked_mem_v2c.v`: BANKS=4, DEPTH=256, LANES=8, DATA_W=8 기본값. 각 bank는 동기 read 1/write 1을 지원하고 동일 주소 write/read는 read stall. bank별 round-robin, 동일 bank/address read coalescing, lane별 valid/ready/error를 사용한다. `bank_blocked`, `bank_read_fire`, `lane_available` 상태를 외부에 제공한다. 소비되지 않은 정상 응답이 해당 bank의 read를 막지만 다른 bank의 read는 가능하다. 오류 응답 및 reset, 주소 범위 체크를 고려한다. 실제 BRAM mapping/타이밍 및 scheduler 연결은 별도 검증 과제.
+
+### R04.1 relational age queue
+`origin_queue_rel_v1.v`: stable payload slots, `older[i*DEPTH+j]` = 유효 slot i가 j보다 먼저 들어왔다는 관계. retire 후 free mask로 할당, 입력 cursor round-robin, 빈 슬롯 재사용 시 이전 관계 삭제. 기존 `origin_queue_prefix.v`의 order-list 방식과 비교한다. DEPTH² 비트 및 다중 입력에 따른 combinational 업데이트가 확장성 문제 후보이다. 아래 결과로 현재 기본 큐 교체는 보류하는 것이 기술적 제안이며 사용자의 최종 결정은 아니다.
+
+## 4. 검증된 최신 결과 (Actions 로그 직접 확인)
+
+### REV01.1 / R04.1a
+[Actions run 49697345442](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49697345442) / [workflow](../.github/workflows/rev-edge-rel.yml).
+- edge: `REV EDGE PASS signed extrema and busy clear both engines`. signed 최댓값/최솟값, 두 HCA engine의 busy clear barrier, clear 이후 정상 누산을 검증.
+- queue: DEPTH 8/16/32/64 각각 3000 random cycles. ready/alloc slot, valid/data, pairwise age가 prefix reference와 동일. 네 합성 job 모두 success, Yosys check -assert 0 problems.
+- 다음 값은 동일 workflow의 `synth_xilinx -family xc7 -nodsp` 출력. cells는 전체 mapped cells이며 LUT 개수와 같지 않다. LC는 Yosys estimated logic cells이지 실제 배치/배선 면적이 아니다.
+
+| DEPTH | accepted | prefix cells | relational cells | prefix est. LC | relational est. LC |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 6085 | 10471 | 19409 | 5367 | 9629 |
+| 16 | 11681 | 16973 | 41625 | 8848 | 19064 |
+| 32 | 17924 | 33969 | 98885 | 15981 | 44335 |
+| 64 | 18116 | 87372 | 250676 | 36092 | 112495 |
+
+판단: 기능 동등성은 통과했으나 LC 기준 약 1.79~3.12배로 증가. 합성 성공을 최적화 성공으로 해석하지 않는다. 별도 관계형 실험을 유지하고, prefix 기준과 동일한 테스트 및 자원 조건에서 개선해야 한다. 주파수 개선은 측정하지 않았으므로 추정하지 않는다.
+
+### R03.2d fixed workload benchmark
+[Actions run 49673046844](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49673046844) / [workflow](../.github/workflows/rebuild-banked-bench.yml).
+2/4/8/16/32 banks, lanes=2×banks, lane당 256 requests, 4 profiles(분산/해시/단일 bank hotspot/주소 공유), 4 stalls(없음/한 lane/해시 30%/전체 주기), seed 1/2, version 0=v2b, 1=v2c. 총 320회 simulation, 같은 bank 수 내 160개 paired conditions. 모든 응답 데이터와 요청 수 검증 통과.
+- v2c cycle 비교: 48 개선 / 112 동일 / 0 악화. bank 수 2/4/8/16/32별 개선 수 9/9/10/10/10.
+- 예: profile 0, stall 2, seed 1.
+
+| banks | v2b cycles | v2c cycles |
+|---:|---:|---:|
+| 2 | 911 | 751 |
+| 4 | 1157 | 775 |
+| 8 | 1396 | 769 |
+| 16 | 1684 | 759 |
+| 32 | 1960 | 776 |
+
+32 bank 예시는 약 60.4% cycle 감소. 모든 lane이 동시에 막히는 stall=3, profile=0, seed=1에서는 모든 bank 수에서 두 버전 1024 cycles. 독립 bank 방식의 이점과 한계를 보여준다. bank 수 변경 시 lane/총 요청 수/용량도 변하므로 bank 간 raw cycles만으로 scaling superiority를 선언하지 않는다. `release_latency_sum`은 TB의 이상적 release index 기준이며 request acceptance 이후의 `response_latency_sum`과 다르다.
+
+## 5. 과거 기준점과 재확인 필요 사항
+
+[ORIGIN v1.0](ORIGIN_v1.0.md) 기록: 48개 benchmark configurations, 1152 jobs, 12개 workload/BW 비교에서 ORIGIN 정책이 7승 5동률, 최대 유효 MAC 활용률 88.02%. 해당 문서는 사용자 보고 CI를 기반으로 작성되었으므로 위 최신 직접 검증과 구별한다. 동일 RTL의 정책 비교이지 경쟁 GPU/최적화된 다른 칩과의 비교는 아니다.
+
+과거 대화에 남은 참고 수치(이번 세션에서 원본 로그를 재검증하지 않음): v0.4/v0.5 64×64 69632/68608 clocks; prefetch 최대 94.77%; B36 K64 67→37 clocks; split-K dynamic 84.75%; multi independent 89.18%; 80 jobs B36 약 31% MAC utilization. 서로 다른 조건의 수치를 직접 비교하지 않는다. 최근 LUT 15개 감소 논의의 정확한 대상/원인은 로그 재조회 필요. 외부 ZIP 피드백 전체 및 이전 채팅의 상세 결정 역시 미확인. 현재 문서는 최신 코드와 일부 핵심 CI에 대한 검토이며 전체 RTL audit는 아니다.
+
+## 6. 다음 개발 우선순위 (제안, 아직 미구현)
+
+1. R04.1a 합성 비용을 분석: 큐 단독과 matcher 통합을 분리하고 LUT1~6/FF/carry, 논리 깊이, 입력 수와 depth sweep을 동일 조건에서 측정. DEPTH² 상태 및 순차적인 다중 할당 논리의 영향을 분리한다. prefix를 비교 기준으로 유지한다.
+2. 후보 설계: pairwise 관계 갱신의 병렬화/분할, age 표현 축소 또는 stable-slot + order-list 개선. 어떤 구조도 우월하다고 가정하지 않는다. wraparound, 동시 retire/insert, 다중 신규 작업 순서, reset, full/empty, stall 및 공정성을 보존한다.
+3. R03.2c를 scheduler/compute와 연결하는 인터페이스 설계: bank 상태를 이용한 eligible task 선별, 주소 공유, 일부/전부 정체, 응답 소비 및 데이터 보존. 실제 통합은 별도 테스트 후 결정.
+4. 하드웨어 검증: 같은 family/설정으로 DSP/LUT/FF/BRAM, 유효 처리량 및 자원당 처리량 비교. 이후 P&R/Fmax/power 및 실물 FPGA 단계. 그 다음 LLM 연산과 모델 통합을 검토한다.
+
+## 7. 재현 및 유지 규칙
+
+- 최신 REV: Actions에서 ORIGIN REV edge and relational queue를 실행하거나 `.github/workflows/rev-edge-rel.yml`의 Icarus/Yosys 명령을 그대로 사용한다.
+- banked memory: `rebuild-banked-bench.yml`, `rebuild-banked-independent.yml`, `rebuild-banked-edge.yml`을 확인한다.
+- 기존 matrix/RTL regression 및 변경한 경로의 testbench를 함께 확인한다. 실제 Actions 실행 ID, head SHA, 테스트 조건, pass/fail과 수치를 기록한다.
+- 비교 조건: queue depth/입력 수, bank/lane 수, seed, stall, workload, synthesis family와 옵션을 고정/명시한다.
+- PASS만 보고 넘어가지 말고 이전 구현과 수치 차이를 설명한다. 실패 원인이 환경/테스트/RTL 중 어디인지 구분한다.
+- 매 의미 있는 변경 후 이 문서의 기준 SHA, 결과, 다음 작업을 갱신한다. 기존 코드/테스트는 임의 삭제하지 않는다.
+- 새 채팅에서 사용할 요청: “project-origin의 docs/PROJECT_STATE.md와 최신 main/Actions를 확인하고, 기존 설계 방향을 유지하면서 다음 단계부터 이어가자.”
+
