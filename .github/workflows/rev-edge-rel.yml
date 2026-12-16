@@ -1,0 +1,38 @@
+name: ORIGIN REV edge and relational queue
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hardware/tests/origin_rev_edge_tb.v'
+      - 'hardware/tests/origin_queue_rel_tb.v'
+      - 'hardware/rtl/origin_queue_rel_v1.v'
+      - '.github/workflows/rev-edge-rel.yml'
+jobs:
+  edge:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get install -y iverilog
+      - run: |
+          iverilog -g2012 -s origin_rev_edge_tb -o /tmp/e hardware/rtl/origin_hyb_reduce.v hardware/rtl/origin_hca_tagged.v hardware/rtl/origin_hca_tagged_opt.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/tests/origin_rev_edge_tb.v
+          vvp /tmp/e
+  queue:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        depth: [8, 16, 32, 64]
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get install -y iverilog yosys
+      - run: |
+          iverilog -g2012 -s origin_queue_rel_tb -Porigin_queue_rel_tb.D=${{ matrix.depth }} -o /tmp/q hardware/rtl/origin_queue_prefix.v hardware/rtl/origin_queue_rel_v1.v hardware/tests/origin_queue_rel_tb.v
+          vvp /tmp/q
+      - run: |
+          for top in origin_queue_prefix origin_queue_rel_v1; do
+            yosys -p "read_verilog -sv hardware/rtl/$top.v; chparam -set DEPTH ${{ matrix.depth }} $top; synth_xilinx -family xc7 -nodsp -top $top; check -assert; stat"
+          done
