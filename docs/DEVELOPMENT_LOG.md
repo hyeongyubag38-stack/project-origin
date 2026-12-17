@@ -34,3 +34,6 @@
 
 ### REV02 검증 결과 갱신 (2026-12-17)
 [Actions 49939711111](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49939711111), job 153924251107, head d79bbdc: completed/success. 실제 로그 확인: `REV02 COMMAND PASS all invalid K, reset, busy, abort/recovery`; `HCA MATRIX PASS 64 matrices all K=1..64`. 64개 invalid K 거절, 정상 64개 행렬 및 1024개 결과 비교, busy/reset 복구 통과. 나머지 회귀 workflow 일부 실행 중/대기 중이므로 전체 통과를 선언하지 않는다. 새 명령 제어의 합성 비용 및 실물 측정은 미수행. 다음 후보는 REV03 auto_enable 명령별 보존.
+
+### REV02 전체 실행 상태 재확인 (2026-12-17 KST)
+기술 기준 [d79bbdc](https://github.com/hyeongyubag38-stack/project-origin/commit/d79bbdc61056d8950bec050d8a6ed82d86f01a7a)의 push Actions 실행 목록 재조회: 27/27 completed/success, 실패 0, 대기/진행 0. 주요 run: matrix 49939711111, RTL 49939711219, MAC synthesis 49939711122, array synthesis 49939711887, cross-family DSP 49939711244, integrated scheduler 49939711125. matrix job의 실제 PASS 로그는 이전 기록 참조. 그 외 26개는 실행 상태 확인이며 개별 로그/자원 수치는 이번에 재검토하지 않음. 이 커밋에서 실행되지 않은 bank/relational 전용 워크플로 및 REV02 자체의 LUT/Fmax 변화는 별도 검증 대상. REV02 종료 기준 충족(실행된 CI 기준). 다음 작업 REV03: adaptive auto_enable 명령별 보존, 변경 전 기존 자동 분할 정책과 동시 작업의 영향 확인. 이번 확인에서는 RTL 변경 없음.
