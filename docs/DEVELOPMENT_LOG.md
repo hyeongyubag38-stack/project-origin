@@ -1,0 +1,33 @@
+# ORIGIN — 지속 개발 기록 (append-only by stage)
+
+## 유지 규칙 (2026-12-17 사용자 결정)
+- 전체 시스템 재정비를 외부 피드백부터 시작한다. 큐 최적화에만 집중하지 않는다.
+- 모든 의미 있는 개발 관련 내용(사용자 요구, 설계 선택, 변경 이유, 구현, 실패, 검증 수치/조건, 미해결 사항, 다음 작업)을 GitHub에 기록한다. 잘못된 판단은 근거와 수정 내용을 남겨 정정한다. 공개 저장소이므로 개인 정보, 비밀키, 비공개 대화 원문 및 허가 미확인 외부 파일은 제외한다.
+- PROJECT_STATE.md에는 마지막 검증 완료 기준과 최신 미검증 변경을 구분한다. 이 로그에 단계별 상세를 추가하고 새 채팅에서도 반드시 읽는다.
+- 코드 변경 전 최신 main 확인, 변경 후 커밋 SHA와 Actions run ID 기록. 테스트 결과를 확인할 때 실제 로그의 수치와 오류를 추가한다. 대기/실패를 PASS로 기록하지 않는다.
+- 자동으로 모든 채팅을 보관하는 기능은 아니다. 개발 작업 및 결과 확인 시 문서를 직접 갱신한다.
+
+## 전체 재정비 기준
+외부 제공 ZIP: TalkFile_ORIGIN-feedback-and-code (1)(1).zip. 이번 세션에서 ZIP의 00-README-ko.txt와 수정본 hardware/rtl/origin_hca_matrix.v를 직접 확인했다. 외부 자료 전체를 저장소에 재배포하지 않고 기술적 요점만 기록한다. 외부 제공자의 기록상 미리 준비된 행렬 24건 4248→2616 clocks, 새 64-bit 입력/결과 경로 4200 clocks. 실제 주파수/전력 미측정. 이는 현재 main의 새 측정값이 아니다.
+- REV01/REV01.1: signed subtotal 폭, clear_pending/drain, optimized engine, 행렬 feed 중첩, 경계 검증. 기존 검증 기준 577975a.
+- R03.2d: 독립 bank memory 비교 완료; scheduler 연동 미완료.
+- R04.1a: relational age queue 동등성 PASS, 합성 자원 증가. 기본 큐 교체 미결정.
+- REV02: HCA matrix start/ready/reset 명령 수락 규칙.
+- REV03 후보: adaptive auto_enable을 명령 수락 시 저장하고 외부 값 변경과 혼선 방지.
+- REV04 후보: topology cost 가변 나눗셈 제거. 고정 4×4의 최적화가 미래 확장에 주는 영향 분리.
+- R04.2/R04.3 후보: 관계형 큐의 비용 원인 분석/일괄 갱신/동일 인터페이스와 matcher 통합 비교.
+- R05: bank 상태와 scheduler 연동. R06: 64-bit 외부 인터페이스와 HCA 연동. R07~R09: 전체 회귀, 합성/확장성, 실제 P&R/Fmax 검증. 단계명은 협업 제안이며 이후 수정 가능.
+
+## REV02 — 명령 수락 및 reset (2026-12-17)
+문제: 기존 origin_hca_matrix.v는 ready=state==0 이지만 내부는 K=1..64일 때만 start를 수락. invalid K 및 reset 시 외부 handshake와 내부 실제 수락이 불일치할 수 있었다.
+
+설계 결정: 외부 피드백 수정본과 동일한 규약을 채택. start=0일 때 idle은 ready를 광고하며 K는 무관하다. start=1이면 K 범위가 유효한 경우만 ready가 1. reset 또는 busy에는 ready=0. 실제 실행 조건은 start && ready. invalid K를 수락하거나 done으로 보고하지 않는다. reset 중 실행 취소, 재시작 가능. default 상태 복구 시 pending도 0으로 정리. 기존 포트/연산기/feed/메모리/큐는 변경하지 않음. ready가 start 및 k_len에 조합 의존하므로 호출자는 ready를 기다리며 start를 내지 않는 식으로 valid 생성을 종속시키지 않는다. invalid 명령에는 별도 error 출력이 없으므로 호출자가 수정해야 함.
+
+변경:
+- hardware/rtl/origin_hca_matrix.v — [5a52209](https://github.com/hyeongyubag38-stack/project-origin/commit/5a522093c53755d4cae3543c4dc1a6a73cda27d4)
+- hardware/tests/origin_hca_matrix_tb.v — [d79bbdc](https://github.com/hyeongyubag38-stack/project-origin/commit/d79bbdc61056d8950bec050d8a6ed82d86f01a7a)
+- 기존 hca-matrix.yml이 변경된 testbench를 실행하므로 workflow 변경 없음.
+
+검증 계획: reset 중 start, idle ready, K=0 및 65..127 전수 (64개 invalid), busy ready 차단, busy 중 reset/abort 후 8클럭 stale done 확인, 정상 복구, K=1..64 전체 signed 행렬곱 결과 16개씩 reference 비교. 기존 regression은 유지. 성능/합성 개선 단계가 아니라 정확한 인터페이스 보장 단계.
+검증 상태: [run 49939711111](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49939711111) queued (head d79bbdc, push). 로컬 Icarus/Yosys 미설치, 실행 성공/실패 미확정. 이전 577975a 성공 기준과 분리한다.
+다음 작업: REV02 결과 및 로그(REV02 COMMAND PASS, HCA MATRIX PASS)를 확인하고 문제 시 수정. 이후 REV03 auto_enable 명령별 보존 검토. 새로운 실험에 앞서 전체 피드백 로드맵 유지.
