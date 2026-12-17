@@ -10,7 +10,9 @@ module origin_hca_matrix #(parameter DEPTH=64)(
  reg [2:0] state;
  wire [11:0] accept;
  wire idle;
- assign ready=state==0;
+ // Idle can advertise availability without start; reject invalid presented commands.
+ wire length_ok=(k_len>=7'd1)&&(k_len<=7'd64);
+ assign ready=!reset&&(state==0)&&(!start||length_ok);
  origin_hca_system_opt #(.DEPTH(DEPTH)) engine(clk,reset,1'b1,state==1,pending,tasks,accept,result,idle);
  integer i,t,row,col,kk;
  always @(posedge clk) begin
@@ -18,7 +20,7 @@ module origin_hca_matrix #(parameter DEPTH=64)(
  else begin
  done<=0;
  case(state)
- 0: if(start && k_len>0 && k_len<=64) begin a<=matrix_a;b<=matrix_b;k<=k_len;cursor<=0;state<=1;end
+ 0: if(start && ready) begin a<=matrix_a;b<=matrix_b;k<=k_len;cursor<=0;state<=1;end
  1: state<=2;
  2: begin
  if((pending & ~accept)!=0) pending<=pending & ~accept;
@@ -33,7 +35,7 @@ module origin_hca_matrix #(parameter DEPTH=64)(
  end
  end
  3: if(idle) begin done<=1;state<=0;end
- default: state<=0;
+ default: begin state<=0;pending<=0;end
  endcase
  end
  end
