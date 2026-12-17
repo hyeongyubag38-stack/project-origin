@@ -63,3 +63,6 @@ Arduino IDE 2는 개발 환경이며 보드 모델은 아님. 사용자 ESP32 �
 
 ### 실물 실험 구매 후보 (2026-12-17)
 예산 미정, 보유 ESP32 및 확장보드 재사용. 1순위 Sipeed Tang Nano 20K (GW2AR-LV18, 20736 LUT4, 15552 FF, 48 18x18 multipliers, 828Kbit block SRAM, 64Mbit SDRAM, onboard programmer/USB UART); 보드 해외구매 가격 비교 약 4~5만원, 브레드보드 3~5천원, 점퍼선 3~5천원, USB 데이터 케이블 4~8천원, 기본 예상 합계 5~6.8만원 배송비 제외. 초기 FPGA 단독 USB UART로 MAC/타일부터 검증, ESP32 연결은 후속 선택. Gowin과 기존 Xilinx LUT/LC 수치는 직접 비교 불가. 구매 전에 대상 FPGA 합성 및 pin/voltage 검토 권장; 전체 ORIGIN fitting 미보장. 후속 선택: 멀티미터, 3.3V 호환 로직 분석기, 전류 측정 모듈, 필요시 추가 ESP32. 외부 SRAM/SD 및 별도 JTAG은 초기 필수 아님. 전원 각각 USB, 신호 연결 시 공통 GND 및 I/O bank 전압 확인, 5V GPIO 직접 입력 금지. 공식 자료 https://wiki.sipeed.com/hardware/en/tang/tang-nano-20k/nano-20k.html ; 가격 비교 https://catalog.11st.co.kr/pc/445509878?poc=pc&sortCds=DLV_INCLUDE . 구매, 합성, 실측은 아직 하지 않음.
+
+### 보유 ESP32 우선 실험 구성 (2026-12-17)
+사용자 질문: 새 FPGA 구매 대신 현재 보유 Arduino 호환 ESP32를 활용할 경우. 초기 필수 장비는 보유 ESP32 DevKit 추정 보드, 노트북, Arduino IDE 2, micro-USB 데이터 케이블(보유 시 추가 비용 0원). 확장 보드, 점퍼선, 추가 ESP32, 외부 메모리 및 측정 장비는 초기 연산 실험에 필수 아님. 독립 experiments/esp32 계열 C++ 참조 실험 후보: 보드 식별/기본 통신, signed INT8 MAC/INT32 누산 및 reference 검증, 2x2/4x4 행렬곱, 단일/듀얼코어 동일 workload 비교, 작업별 정책/Split-K 및 메모리 접근 모방, 이후 선택적으로 두 번째 ESP32 통신 실험. MCU 시간/throughput과 RTL simulated cycles/FPGA timing 구분. 기존 REV03/REV04 RTL 경로 변경하지 않음. 보드 연결, 펌웨어 및 실측은 아직 수행하지 않음. 추가 구매 결정 없음.
