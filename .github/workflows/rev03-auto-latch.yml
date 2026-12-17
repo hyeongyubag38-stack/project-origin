@@ -1,0 +1,25 @@
+name: ORIGIN REV03 adaptive command policy
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hardware/rtl/origin_top_v1.v'
+      - 'hardware/rtl/origin_topology_v1.v'
+      - 'hardware/rtl/origin_adaptive_b34.v'
+      - 'hardware/rtl/origin_mac_v08.v'
+      - 'hardware/tests/origin_auto_latch_tb.v'
+      - '.github/workflows/rev03-auto-latch.yml'
+permissions:
+  contents: read
+jobs:
+  auto-latch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get install -y iverilog
+      - run: |
+          iverilog -g2012 -s origin_auto_latch_tb -o /tmp/rev03 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_topology_v1.v hardware/rtl/origin_top_v1.v hardware/tests/origin_auto_latch_tb.v
+          vvp /tmp/rev03
