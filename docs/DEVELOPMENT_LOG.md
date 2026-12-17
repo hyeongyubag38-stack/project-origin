@@ -48,3 +48,6 @@
 
 ### REV03 핵심 검증 결과 (2026-12-17 KST)
 [Actions 49952235789](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49952235789), job 153966725726, head 6661885: completed/success. 실제 로그: `REV03 AUTO LATCH PASS completed=5 splits=2 mixed_splits=1 reset_abort=1`. 5개 정상 완료 2x2 signed reference jobs, 자동 분할 2회(혼합 정책 중 1회), reset 취소 1회. 전용 테스트 통과. 전체 push 실행 목록 27개 중 성공 3, 진행 5, 대기 19 (해당 조회 시점); 전체 회귀 미확정. 기존 RTL 회귀 [49952235838](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49952235838) 대기 중. 다음 작업: 전체 결과 확인 및 실패 수정 후 REV04 topology cost division 개선. LUT/FF/Fmax 실제 변화는 미측정.
+
+## 하드웨어 실험 검토 — Arduino vs FPGA (2026-12-17)
+사용자 질문: ORIGIN을 Arduino로 테스트할 수 있는가? 일반 UNO R3/R4 MCU에서는 C/C++ 기능 참조 모델, UART/SPI 호스트 또는 테스트 벡터 송수신 가능. RTL의 실제 병렬성, LUT/DSP, Fmax 및 회로 소비전력은 검증할 수 없다. MKR Vidor 4000은 Cyclone 10CL016 FPGA를 탑재하므로 소규모 RTL의 실제 구현 후보이나 전체 ORIGIN의 fitting을 보장하지 않는다. 현재 Xilinx Yosys 추정 LC와 Intel LE는 직접 비교 불가. 보드별 합성, pin/clock/reset 제약, 통신 wrapper 및 타이밍 검증 필요. 우선 MAC -> 2x2 tile -> 작은 scheduler -> 통합 순서의 실물 검증을 제안. 기존 Arduino 보유 모델은 미확인, 구매 결정 없음, RTL 변경 없음. 공식 자료: https://docs.arduino.cc/hardware/uno-rev3/ ; https://docs.arduino.cc/hardware/uno-r4-minima/ ; https://docs.arduino.cc/hardware/mkr-vidor-4000 ; https://docs.arduino.cc/tutorials/mkr-vidor-4000/vidor-gsvhdl .
