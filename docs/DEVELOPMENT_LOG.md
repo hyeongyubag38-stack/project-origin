@@ -87,3 +87,6 @@ ESP32-WROOM-32 추정 보드의 정확한 레귤레이터 및 열 특성 미확�
 
 ### ESP32 플랫폼 미설치 오류 (2026-12-17)
 사용자 보고: `Platform 'esp32:esp32' not found: platform not installed`. 4.0.0 제거 이후 3.x 플랫폼 설치 미완료 또는 IDE 인식 실패 가능성. Boards Manager에서 esp32 by Espressif Systems 3.x 설치 완료 여부 확인, IDE 재실행 및 ESP32 Dev Module 재선택 후 최소 스케치 Verify. 검색되지 않을 경우 공식 package index URL 등록 확인. 실제 설치/해결 미확인, ORIGIN 코드 변경 없음.
+
+### ESP32 3.3.1 설치 화면 확인 (2026-12-17)
+사용자 IDE 화면에서 Espressif Systems esp32 3.3.1 설치됨, ESP32 Dev Module 선택, 4.0.0은 업데이트 후보로 확인. 출력에는 platform not installed 오류 표시. 이전 출력이 남았거나 IDE/CLI 인식 불일치 또는 설치 불완전 가능성. 스케치 저장 후 IDE 완전 재시작, 보드 재선택, Verify 우선. 재발 시 Arduino15/packages/esp32/hardware/esp32/3.3.1/platform.txt 존재 확인 후 필요한 경우 동일 버전 재설치. 4.0.0 업데이트 불필요. 실제 재컴파일 결과 미확인; 코드 수정 없음.
