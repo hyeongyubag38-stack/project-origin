@@ -81,3 +81,6 @@ ESP32-WROOM-32 추정 보드의 정확한 레귤레이터 및 열 특성 미확�
 
 ### ESP32 v0.1 Windows 컴파일 오류 (2026-12-17)
 사용자 보고: esp-x32 toolchain의 ar.exe가 임시 sketch build의 core.a에서 esp32-hal-tinyusb.c.o 읽기 중 `file truncated`, exit status 1. 컴파일/아카이브 단계 실패이며 보드 실행/과열 관련 증거 없음. 우선 스케치 저장, IDE 종료, 해당 %LOCALAPPDATA%/arduino/sketches 하위 빌드 캐시만 삭제 후 재컴파일. 재발 시 빈 setup/loop로 환경 격리, ESP32 Dev Module 선택 및 디스크 여유 확인, Espressif 보드 패키지 재설치 검토. 개인 로컬 경로 생략. 원인 확정 및 해결 여부 미확인, RTL/펌웨어 변경 없음. 참고 https://support.arduino.cc/hc/en-us/articles/7213793867036-Improve-compilation-time-with-Arduino-IDE .
+
+### ESP32 v0.1 두 번째 컴파일 오류 (2026-12-17)
+사용자 보고: Arduino-ESP32 4.0.0, esp-x32 2512/GCC 15.2.0 링크 단계에서 core main.cpp app_main의 `undefined reference to xTaskCreateUniversal`. 이전 core.a object truncation과 함께 캐시 또는 설치 손상/패키지 호환 문제 후보. upstream core에 해당 함수 선언/구현 존재; 특정 4.0.0 버그로 확정하지 않음. 권장 진단: Boards Manager에서 4.0.0 제거 후 공식 이전 3.3.12 설치, 스케치 저장 및 IDE 종료 후 %LOCALAPPDATA%/arduino 하위 sketches/cores 컴파일 캐시만 삭제, ESP32 Dev Module 및 80MHz/115200 설정, 최소 Serial.begin/delay 스케치 Verify 후 v0.1 재시도. 원본 스케치/RTL 수정 없음, 실제 해결 및 설치 상태 미확인. 로컬 개인 경로 생략. 공식 참고 https://github.com/espressif/arduino-esp32/releases ; https://github.com/espressif/arduino-esp32/blob/master/cores/esp32/esp32-hal-misc.c .
