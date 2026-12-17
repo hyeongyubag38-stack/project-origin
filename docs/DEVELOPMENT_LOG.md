@@ -54,3 +54,6 @@
 
 ### ESP32 실물 검증 후보 (2026-12-17)
 Arduino IDE 2는 개발 환경이며 보드 모델은 아님. 사용자 ESP32 문의, 정확한 칩/보드 모델 미확인. 일반 ESP32는 최대 240 MHz, 520 KB on-chip SRAM, 모델에 따라 1/2 CPU core. ESP32-S3는 dual-core 최대 240 MHz, 512 KB SRAM 및 벡터 명령 지원. ESP32는 FPGA가 아니므로 Verilog 병렬 회로를 직접 구현할 수 없으며 C/C++ 기능 모델, 스케줄러/메모리 정책의 MCU 실행 및 시간 측정, 향후 FPGA 호스트 통신에 활용 가능. MCU 측정 시간과 RTL simulated clocks/Fmax는 구분. 모델 확인 후 선택하며 이번 논의에서 코드 변경 없음. 제조사 사양: https://www.espressif.com/en/products/socs/esp32-s3 ; https://docs.espressif.com/projects/esp-idf/en/v5.0/esp32/hw-reference/chip-series-comparison.html .
+
+### ESP32 보유 보드 사진 확인 (2026-12-17)
+사진의 양쪽 15핀 GPIO 배열, EN/BOOT 및 micro-USB, 금속 실드 모듈을 근거로 ESP32-WROOM-32 계열 DOIT ESP32 DEVKIT V1 호환 30핀 보드와 GPIO/전원 확장 기판으로 추정. 정확한 모듈 suffix, 제조사, flash, 칩 리비전은 미확인. Arduino IDE 2에서 DOIT ESP32 DEVKIT V1 또는 ESP32 Dev Module을 선택하고 본체 micro-USB 데이터 케이블로 연결하여 ESP.getChipModel(), ESP.getChipCores(), ESP.getCpuFreqMHz(), ESP.getFlashChipSize(), ESP.getFreeHeap() 출력으로 확인 권장. 별도 전원 동시 연결은 피한다. ORIGIN C++ 참조 모델과 단일/듀얼코어 비교의 실험 후보이며 RTL 성능의 실측이 아님. 사진은 공개 저장소에 올리지 않음. 이번 작업은 보드 식별 및 기록만 수행, 펌웨어 작성/업로드 및 하드웨어 실행 미수행.
