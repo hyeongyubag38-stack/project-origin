@@ -75,3 +75,6 @@ ESP32-WROOM-32 추정 보드의 정확한 레귤레이터 및 열 특성 미확�
 
 ### ESP32 실사용 연산 장치의 범위 (2026-12-17)
 사용자 질문: 보유 Arduino 호환 ESP32를 실제 GPU 대체로 사용할 수 있는가. 일반 PC GPU/CUDA/그래픽 드라이버를 대체할 수 없음. 독립 MCU에서 소형 INT8 신경망 추론, 센서 처리, 소형 행렬 연산, 제한적 소프트웨어 그래픽 가능. USB serial 기반 Python 호스트가 연산을 위임하고 결과를 받는 ORIGIN coprocessor 실험은 가능하나 노트북 CPU 대비 속도 개선은 보장되지 않으며 통신/직렬화 비용 포함 end-to-end 측정 필요. 실제 실용화 후보: 독립 센서/분류 AI 노드 또는 비동기 보조연산. 단일 보드 v0.1 검증 이후 고려; 이번 논의에서 코드 변경/측정 없음. ESP32 명목 SRAM 520KB 중 전부를 모델에 사용할 수 없음. 공식 사양 https://docs.espressif.com/projects/esp-idf/en/v5.0/esp32/hw-reference/chip-series-comparison.html .
+
+### ESP32 v0.1 설치 진행 (2026-12-17)
+사용자가 Arduino IDE 설치 완료를 보고. 다음 실제 작업: Espressif stable package URL 등록, esp32 by Espressif Systems 설치, ESP32 Dev Module/COM 선택, CPU 80MHz 및 upload 115200(지원 메뉴에 한함), 기존 v0.1 sketch Verify/Upload, serial 115200에서 i 및 t 실행. 예상 65536 pairs, mismatch/edge errors 0, checksum 16384, MAC PASS. 실제 보드 인식/컴파일/업로드/결과 미확인. 오류 및 실제 로그를 확보한 뒤 행렬곱, 동일 workload 단일/듀얼코어, USB 명령 인터페이스, Python API 및 end-to-end 비교 순으로 진행. 기존 RTL 변경 없음. 공식 설치 문서 https://docs.espressif.com/projects/arduino-esp32/en/latest/installing.html .
