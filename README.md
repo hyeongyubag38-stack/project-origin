@@ -7,4 +7,6 @@ AI Model and Hardware Development
 - [DEVELOPMENT_BACKUP — 개발 대화 복구 스냅샷 (2026-12-17)](docs/DEVELOPMENT_BACKUP_2026-12-17.md): design intent, historical context, and exact commit checkpoints.
 - [ORIGIN v1.0 — RTL prototype](docs/ORIGIN_v1.0.md): preserved historical release baseline.
 
-Read PROJECT_STATE before continuing development in a new chat. Verify its baseline against the latest main commit and Actions logs.
+- [DEVELOPMENT_LOG — 지속 개발 기록](docs/DEVELOPMENT_LOG.md): user decisions, feedback roadmap, implementation commits, verification and corrections.
+
+Read PROJECT_STATE and DEVELOPMENT_LOG before continuing development in a new chat. Verify its baseline against the latest main commit and Actions logs.
