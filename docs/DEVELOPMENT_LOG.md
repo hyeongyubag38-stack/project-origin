@@ -51,3 +51,6 @@
 
 ## 하드웨어 실험 검토 — Arduino vs FPGA (2026-12-17)
 사용자 질문: ORIGIN을 Arduino로 테스트할 수 있는가? 일반 UNO R3/R4 MCU에서는 C/C++ 기능 참조 모델, UART/SPI 호스트 또는 테스트 벡터 송수신 가능. RTL의 실제 병렬성, LUT/DSP, Fmax 및 회로 소비전력은 검증할 수 없다. MKR Vidor 4000은 Cyclone 10CL016 FPGA를 탑재하므로 소규모 RTL의 실제 구현 후보이나 전체 ORIGIN의 fitting을 보장하지 않는다. 현재 Xilinx Yosys 추정 LC와 Intel LE는 직접 비교 불가. 보드별 합성, pin/clock/reset 제약, 통신 wrapper 및 타이밍 검증 필요. 우선 MAC -> 2x2 tile -> 작은 scheduler -> 통합 순서의 실물 검증을 제안. 기존 Arduino 보유 모델은 미확인, 구매 결정 없음, RTL 변경 없음. 공식 자료: https://docs.arduino.cc/hardware/uno-rev3/ ; https://docs.arduino.cc/hardware/uno-r4-minima/ ; https://docs.arduino.cc/hardware/mkr-vidor-4000 ; https://docs.arduino.cc/tutorials/mkr-vidor-4000/vidor-gsvhdl .
+
+### ESP32 실물 검증 후보 (2026-12-17)
+Arduino IDE 2는 개발 환경이며 보드 모델은 아님. 사용자 ESP32 문의, 정확한 칩/보드 모델 미확인. 일반 ESP32는 최대 240 MHz, 520 KB on-chip SRAM, 모델에 따라 1/2 CPU core. ESP32-S3는 dual-core 최대 240 MHz, 512 KB SRAM 및 벡터 명령 지원. ESP32는 FPGA가 아니므로 Verilog 병렬 회로를 직접 구현할 수 없으며 C/C++ 기능 모델, 스케줄러/메모리 정책의 MCU 실행 및 시간 측정, 향후 FPGA 호스트 통신에 활용 가능. MCU 측정 시간과 RTL simulated clocks/Fmax는 구분. 모델 확인 후 선택하며 이번 논의에서 코드 변경 없음. 제조사 사양: https://www.espressif.com/en/products/socs/esp32-s3 ; https://docs.espressif.com/projects/esp-idf/en/v5.0/esp32/hw-reference/chip-series-comparison.html .
