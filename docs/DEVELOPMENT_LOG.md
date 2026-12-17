@@ -90,3 +90,6 @@ ESP32-WROOM-32 추정 보드의 정확한 레귤레이터 및 열 특성 미확�
 
 ### ESP32 3.3.1 설치 화면 확인 (2026-12-17)
 사용자 IDE 화면에서 Espressif Systems esp32 3.3.1 설치됨, ESP32 Dev Module 선택, 4.0.0은 업데이트 후보로 확인. 출력에는 platform not installed 오류 표시. 이전 출력이 남았거나 IDE/CLI 인식 불일치 또는 설치 불완전 가능성. 스케치 저장 후 IDE 완전 재시작, 보드 재선택, Verify 우선. 재발 시 Arduino15/packages/esp32/hardware/esp32/3.3.1/platform.txt 존재 확인 후 필요한 경우 동일 버전 재설치. 4.0.0 업데이트 불필요. 실제 재컴파일 결과 미확인; 코드 수정 없음.
+
+### ESP32 패키지 파일 부재 확인 (2026-12-17)
+사용자 재시도 화면: ESP32 Dev Module COM4 표시, platform not installed 재발; 기본 Arduino15 경로의 3.3.1 폴더를 Windows가 찾지 못함. 기본 경로에서 파일 부재 확인, IDE가 다른 data 경로를 사용하는 가능성은 배제하지 않음. IDE 저장/패키지 제거/종료, 잔여 esp32 패키지 폴더를 packages 외부로 백업 이동, 디스크 여유 확인, 3.3.1 재설치 및 Platform installed 출력 확인, 실제 platform.txt 존재 및 최소 스케치 Verify. 설치 실패 시 첫 오류 로그 확보. 다른 보드/스케치 삭제 금지. 공식 지원 https://support.arduino.cc/hc/en-us/articles/360020846379-Compilation-error-Platform-not-found-platform-not-installed . 해결 아직 미확인; 코드 변경 없음.
