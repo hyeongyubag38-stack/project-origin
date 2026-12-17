@@ -11,6 +11,10 @@
 - CI: [6661885](https://github.com/hyeongyubag38-stack/project-origin/commit/666188542f04770add4f9874acfc0bfa969fe813), .github/workflows/rev03-auto-latch.yml. Existing rtl-test.yml includes original top-level test and benchmark. At first workflow list lookup, no runs returned for new head; execution outcome unverified. Local simulation/synthesis not run. Last verified technical baseline remains REV02 d79bbdc 27/27.
 - Next: inspect dedicated workflow logs and existing top/benchmark regression for arithmetic and policy preservation; correct failures. Compare baseline/new resource count and cycles if needed (4 logical metadata bits are not a measured FF/LUT delta). Then REV04 topology cost division optimization per feedback; preserve legal topologies and deterministic ties.
 
+
+### REV03 핵심 검증 결과 (2026-12-17 KST)
+[Actions 49952235789](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49952235789), job 153966725726, head 6661885: completed/success. 실제 로그: `REV03 AUTO LATCH PASS completed=5 splits=2 mixed_splits=1 reset_abort=1`. 5개 정상 완료 2x2 signed reference jobs, 자동 분할 2회(혼합 정책 중 1회), reset 취소 1회. 전용 테스트 통과. 전체 push 실행 목록 27개 중 성공 3, 진행 5, 대기 19 (해당 조회 시점); 전체 회귀 미확정. 기존 RTL 회귀 [49952235838](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49952235838) 대기 중. 다음 작업: 전체 결과 확인 및 실패 수정 후 REV04 topology cost division 개선. LUT/FF/Fmax 실제 변화는 미측정.
+
 ## 이전 변경 및 재개 지점 — REV02 (2026-12-17)
 
 - 사용자 결정: 외부 피드백을 출발점으로 프로젝트 전체 재정비를 진행하며 모든 개발 관련 결정/변경/검증/오류/다음 작업을 GitHub에 기록하고 정정한다. 상세 기록과 전체 로드맵: [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). 새 채팅에서 이 파일도 먼저 읽는다.
