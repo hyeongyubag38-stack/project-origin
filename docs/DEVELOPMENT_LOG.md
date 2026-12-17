@@ -84,3 +84,6 @@ ESP32-WROOM-32 추정 보드의 정확한 레귤레이터 및 열 특성 미확�
 
 ### ESP32 v0.1 두 번째 컴파일 오류 (2026-12-17)
 사용자 보고: Arduino-ESP32 4.0.0, esp-x32 2512/GCC 15.2.0 링크 단계에서 core main.cpp app_main의 `undefined reference to xTaskCreateUniversal`. 이전 core.a object truncation과 함께 캐시 또는 설치 손상/패키지 호환 문제 후보. upstream core에 해당 함수 선언/구현 존재; 특정 4.0.0 버그로 확정하지 않음. 권장 진단: Boards Manager에서 4.0.0 제거 후 공식 이전 3.3.12 설치, 스케치 저장 및 IDE 종료 후 %LOCALAPPDATA%/arduino 하위 sketches/cores 컴파일 캐시만 삭제, ESP32 Dev Module 및 80MHz/115200 설정, 최소 Serial.begin/delay 스케치 Verify 후 v0.1 재시도. 원본 스케치/RTL 수정 없음, 실제 해결 및 설치 상태 미확인. 로컬 개인 경로 생략. 공식 참고 https://github.com/espressif/arduino-esp32/releases ; https://github.com/espressif/arduino-esp32/blob/master/cores/esp32/esp32-hal-misc.c .
+
+### ESP32 플랫폼 미설치 오류 (2026-12-17)
+사용자 보고: `Platform 'esp32:esp32' not found: platform not installed`. 4.0.0 제거 이후 3.x 플랫폼 설치 미완료 또는 IDE 인식 실패 가능성. Boards Manager에서 esp32 by Espressif Systems 3.x 설치 완료 여부 확인, IDE 재실행 및 ESP32 Dev Module 재선택 후 최소 스케치 Verify. 검색되지 않을 경우 공식 package index URL 등록 확인. 실제 설치/해결 미확인, ORIGIN 코드 변경 없음.
