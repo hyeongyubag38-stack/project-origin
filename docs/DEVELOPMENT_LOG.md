@@ -57,3 +57,6 @@ Arduino IDE 2는 개발 환경이며 보드 모델은 아님. 사용자 ESP32 �
 
 ### ESP32 보유 보드 사진 확인 (2026-12-17)
 사진의 양쪽 15핀 GPIO 배열, EN/BOOT 및 micro-USB, 금속 실드 모듈을 근거로 ESP32-WROOM-32 계열 DOIT ESP32 DEVKIT V1 호환 30핀 보드와 GPIO/전원 확장 기판으로 추정. 정확한 모듈 suffix, 제조사, flash, 칩 리비전은 미확인. Arduino IDE 2에서 DOIT ESP32 DEVKIT V1 또는 ESP32 Dev Module을 선택하고 본체 micro-USB 데이터 케이블로 연결하여 ESP.getChipModel(), ESP.getChipCores(), ESP.getCpuFreqMHz(), ESP.getFlashChipSize(), ESP.getFreeHeap() 출력으로 확인 권장. 별도 전원 동시 연결은 피한다. ORIGIN C++ 참조 모델과 단일/듀얼코어 비교의 실험 후보이며 RTL 성능의 실측이 아님. 사진은 공개 저장소에 올리지 않음. 이번 작업은 보드 식별 및 기록만 수행, 펌웨어 작성/업로드 및 하드웨어 실행 미수행.
+
+### ESP32 외부 장치 확장 검토 (2026-12-17)
+보유 ESP32 확장 기판의 GPIO를 통해 추가 MCU, 외부 SRAM/SD, 표시장치, 전류센서, 향후 FPGA를 연결하는 개념 검토. 여러 ESP32를 연산 노드로 사용해 호스트/스케줄러/worker 간 작업 분배, Split-K, 통신 비용, 부하 균형을 소프트웨어 실험할 수 있다. 추가 MCU가 실제 GPU MAC 회로가 되는 것은 아니며 전송 병목 때문에 속도 향상은 보장하지 않는다. SPI/I2C/UART/Wi-Fi 후보. GPIO 3.3 V 로직, 공통 GND, 핀 기능 및 전원 예산 확인 필요; 5 V 신호는 직접 입력하지 않는다. 먼저 보유 단일 ESP32로 검증하고 추가 부품은 필요에 따라 선택. 정확한 보드 및 추가 장치 모델 미확인, 배선/펌웨어/실측 미수행. 참고 https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/schematic-checklist.html .
