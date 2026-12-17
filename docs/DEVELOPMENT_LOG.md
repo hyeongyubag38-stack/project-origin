@@ -66,3 +66,6 @@ Arduino IDE 2는 개발 환경이며 보드 모델은 아님. 사용자 ESP32 �
 
 ### 보유 ESP32 우선 실험 구성 (2026-12-17)
 사용자 질문: 새 FPGA 구매 대신 현재 보유 Arduino 호환 ESP32를 활용할 경우. 초기 필수 장비는 보유 ESP32 DevKit 추정 보드, 노트북, Arduino IDE 2, micro-USB 데이터 케이블(보유 시 추가 비용 0원). 확장 보드, 점퍼선, 추가 ESP32, 외부 메모리 및 측정 장비는 초기 연산 실험에 필수 아님. 독립 experiments/esp32 계열 C++ 참조 실험 후보: 보드 식별/기본 통신, signed INT8 MAC/INT32 누산 및 reference 검증, 2x2/4x4 행렬곱, 단일/듀얼코어 동일 workload 비교, 작업별 정책/Split-K 및 메모리 접근 모방, 이후 선택적으로 두 번째 ESP32 통신 실험. MCU 시간/throughput과 RTL simulated cycles/FPGA timing 구분. 기존 REV03/REV04 RTL 경로 변경하지 않음. 보드 연결, 펌웨어 및 실측은 아직 수행하지 않음. 추가 구매 결정 없음.
+
+### ESP32 연산 발열 및 안전 검증 계획 (2026-12-17)
+ESP32-WROOM-32 추정 보드의 정확한 레귤레이터 및 열 특성 미확인. 공식 WROOM-32 모듈 주변 동작 온도 -40~85°C는 표면 온도 한계가 아님. USB 단독 공급, 통풍되는 불연성/비전도성 바닥, Wi-Fi/BT 미사용, 80/160MHz 단일 코어 짧은 테스트부터 시작 후 240MHz/듀얼코어 및 장시간 부하로 단계적 확장. 외부 접촉식 센서 또는 적절히 보정된 표면 온도계로 모듈과 전원부 측정, 초기 실험의 보수적 표면 중단 기준 60°C (제조사 한계 아님), 급격한 발열/냄새/리셋/USB 이상 시 전원 차단. 부하 시간 제한, 정지 기능, FreeRTOS 양보 및 watchdog 유지. 온도 실측 전 자동 열 보호를 보장하지 않음. 실제 보드 측정/코드 수정 없음. 제조사 참고 https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/schematic-checklist.html ; https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf .
