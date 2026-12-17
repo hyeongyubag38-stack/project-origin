@@ -31,3 +31,6 @@
 검증 계획: reset 중 start, idle ready, K=0 및 65..127 전수 (64개 invalid), busy ready 차단, busy 중 reset/abort 후 8클럭 stale done 확인, 정상 복구, K=1..64 전체 signed 행렬곱 결과 16개씩 reference 비교. 기존 regression은 유지. 성능/합성 개선 단계가 아니라 정확한 인터페이스 보장 단계.
 검증 상태: [run 49939711111](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49939711111) queued (head d79bbdc, push). 로컬 Icarus/Yosys 미설치, 실행 성공/실패 미확정. 이전 577975a 성공 기준과 분리한다.
 다음 작업: REV02 결과 및 로그(REV02 COMMAND PASS, HCA MATRIX PASS)를 확인하고 문제 시 수정. 이후 REV03 auto_enable 명령별 보존 검토. 새로운 실험에 앞서 전체 피드백 로드맵 유지.
+
+### REV02 검증 결과 갱신 (2026-12-17)
+[Actions 49939711111](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49939711111), job 153924251107, head d79bbdc: completed/success. 실제 로그 확인: `REV02 COMMAND PASS all invalid K, reset, busy, abort/recovery`; `HCA MATRIX PASS 64 matrices all K=1..64`. 64개 invalid K 거절, 정상 64개 행렬 및 1024개 결과 비교, busy/reset 복구 통과. 나머지 회귀 workflow 일부 실행 중/대기 중이므로 전체 통과를 선언하지 않는다. 새 명령 제어의 합성 비용 및 실물 측정은 미수행. 다음 후보는 REV03 auto_enable 명령별 보존.
