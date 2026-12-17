@@ -184,18 +184,20 @@ reg [2:0] state[0:3]; // empty, loading, clear, compute, result
 reg [6:0] ks[0:3],t[0:3];
 reg [1:0] source[0:3],partner[0:3];
 reg paired[0:3],is_helper[0:3];
+// REV03: automatic split permission belongs to each accepted owner job.
+reg [3:0] auto_job;
 reg [6:0] base[0:3];
 wire adjacent=(owner^helper)==1 || (owner^helper)==2;
-assign split_ready=adjacent && state[owner]==3 && !paired[owner] && !is_helper[owner] && state[helper]==0 && t[owner]+2<ks[owner] && !(cmd_valid && cmd_ready && cmd_tile==helper);
+assign split_ready=!reset && auto_job[owner] && adjacent && state[owner]==3 && !paired[owner] && !is_helper[owner] && state[helper]==0 && t[owner]+2<ks[owner] && !(cmd_valid && cmd_ready && cmd_tile==helper);
 wire split_fire=split_valid && split_ready;
 wire [6:0] cut=t[owner]+1+(ks[owner]-t[owner]-1)/2;
 integer ao,ah,active_count,remaining,boundary,old_time,new_time,left_time,right_time,best_gain;
 always @* begin
 split_valid=0;owner=0;helper=0;active_count=0;remaining=0;boundary=0;old_time=0;new_time=0;left_time=0;right_time=0;best_gain=0;ah=0;
 for(ao=0;ao<4;ao=ao+1) if(state[ao]==2 || state[ao]==3) active_count=active_count+1;
-if(auto_enable && bw_valid && !cmd_valid && !loading && active_count<grant_limit) begin
+if(!reset && bw_valid && !cmd_valid && !loading && active_count<grant_limit) begin
 for(ao=0;ao<4;ao=ao+1) begin
-if(state[ao]==3 && !paired[ao] && !is_helper[ao] && t[ao]+2<ks[ao]) begin
+if(auto_job[ao] && state[ao]==3 && !paired[ao] && !is_helper[ao] && t[ao]+2<ks[ao]) begin
 remaining=ks[ao]-t[ao];
 boundary=t[ao]+1+(remaining-1)/2;
 old_time=remaining+2;
@@ -254,11 +256,11 @@ end end endgenerate
 integer j,w;
 always @(posedge clk) begin
 if(reset) begin
-loading<=0;lb<=0;rr<=0;offset<=0;
+loading<=0;lb<=0;rr<=0;offset<=0;auto_job<=0;
 for(j=0;j<4;j=j+1) begin state[j]<=0;ks[j]<=0;t[j]<=0;source[j]<=j;partner[j]<=0;paired[j]<=0;is_helper[j]<=0;base[j]<=0;end
 end else begin
 if(cmd_valid && cmd_ready) begin
-loading<=1;lb<=cmd_tile;offset<=0;state[cmd_tile]<=1;ks[cmd_tile]<=k_len;source[cmd_tile]<=cmd_tile;base[cmd_tile]<=0;paired[cmd_tile]<=0;is_helper[cmd_tile]<=0;
+loading<=1;lb<=cmd_tile;offset<=0;state[cmd_tile]<=1;auto_job[cmd_tile]<=auto_enable;ks[cmd_tile]<=k_len;source[cmd_tile]<=cmd_tile;base[cmd_tile]<=0;paired[cmd_tile]<=0;is_helper[cmd_tile]<=0;
 end
 if(data_valid && data_ready) begin
 
@@ -272,14 +274,14 @@ if(t[j]==ks[j]+1) state[j]<=4;
 else t[j]<=t[j]+1;
 end
 if(result_valid[j] && result_ready[j]) begin
-state[j]<=0;
-if(paired[j]) begin state[partner[j]]<=0;is_helper[partner[j]]<=0;end
+state[j]<=0;auto_job[j]<=0;
+if(paired[j]) begin state[partner[j]]<=0;is_helper[partner[j]]<=0;auto_job[partner[j]]<=0;end
 paired[j]<=0;
 end
 end
 if(split_fire) begin
 ks[owner]<=cut;paired[owner]<=1;partner[owner]<=helper;
-state[helper]<=2;source[helper]<=source[owner];base[helper]<=cut;ks[helper]<=ks[owner]-cut;is_helper[helper]<=1;paired[helper]<=0;
+state[helper]<=2;auto_job[helper]<=0;source[helper]<=source[owner];base[helper]<=cut;ks[helper]<=ks[owner]-cut;is_helper[helper]<=1;paired[helper]<=0;
 end
 if(grant!=0) rr<=rr+grant_limit;
 end
