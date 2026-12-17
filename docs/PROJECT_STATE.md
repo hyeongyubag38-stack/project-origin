@@ -3,6 +3,14 @@
 갱신: 2026-12-17 (KST)  
 검토 기준 main 코드: [577975a](https://github.com/hyeongyubag38-stack/project-origin/commit/577975abb52cf71fe138e66abb44f5070f863b14) (2026-12-16 10:58 KST). 문서 커밋과 RTL 기준 커밋을 구분한다.
 
+## 최신 변경 및 재개 지점 — REV02 (2026-12-17)
+
+- 사용자 결정: 외부 피드백을 출발점으로 프로젝트 전체 재정비를 진행하며 모든 개발 관련 결정/변경/검증/오류/다음 작업을 GitHub에 기록하고 정정한다. 상세 기록과 전체 로드맵: [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). 새 채팅에서 이 파일도 먼저 읽는다.
+- 최신 RTL 변경: [5a52209](https://github.com/hyeongyubag38-stack/project-origin/commit/5a522093c53755d4cae3543c4dc1a6a73cda27d4). 검증 코드: [d79bbdc](https://github.com/hyeongyubag38-stack/project-origin/commit/d79bbdc61056d8950bec050d8a6ed82d86f01a7a).
+- REV02는 HCA matrix ready를 reset/busy/invalid presented K에 대해 차단하고 start && ready만 명령 수락으로 사용. 기존 포트/연산/feed 유지. 64개 invalid K, busy, reset abort/recovery 및 기존 K=1..64 회귀 테스트 추가.
+- 신규 [Actions run 49939711111](https://github.com/hyeongyubag38-stack/project-origin/actions/runs/49939711111): in_progress / 결과 미확정. 아래 기존 577975a 검증 기준은 보존하며 신규 테스트 로그 확인 전 PASS로 기록하지 않는다.
+- 다음: REV02 검증 결과 확인 및 필요 시 수정 → REV03 명령별 auto_enable 보존 → REV04 topology 비용 최적화 → R04.2 큐 비용 분석 → 메모리/스케줄러/64-bit HCA 전체 통합. 이 순서와 단계명은 수정 가능한 제안이다.
+
 ## 0. 새 개발 세션에서 먼저 읽을 것
 
 이 문서 → 최신 main 커밋/변경 파일 → 해당 RTL과 testbench → 해당 커밋의 Actions 로그 순서로 확인한다. 이전 대화에 의존하지 않는다. 이 문서는 기준 시점의 스냅샷이며 GitHub 최신 코드/실행 로그가 우선한다. 기능 검증, 합성 자원, 성능 비교, 실제 FPGA 측정을 서로 구분한다. 사용자와 다음 수정 범위를 합의한 후 RTL을 변경한다. 기존 정상 동작 경로를 보존하고 실험 구현은 별도로 비교한다.
