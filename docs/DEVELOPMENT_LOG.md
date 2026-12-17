@@ -60,3 +60,6 @@ Arduino IDE 2는 개발 환경이며 보드 모델은 아님. 사용자 ESP32 �
 
 ### ESP32 외부 장치 확장 검토 (2026-12-17)
 보유 ESP32 확장 기판의 GPIO를 통해 추가 MCU, 외부 SRAM/SD, 표시장치, 전류센서, 향후 FPGA를 연결하는 개념 검토. 여러 ESP32를 연산 노드로 사용해 호스트/스케줄러/worker 간 작업 분배, Split-K, 통신 비용, 부하 균형을 소프트웨어 실험할 수 있다. 추가 MCU가 실제 GPU MAC 회로가 되는 것은 아니며 전송 병목 때문에 속도 향상은 보장하지 않는다. SPI/I2C/UART/Wi-Fi 후보. GPIO 3.3 V 로직, 공통 GND, 핀 기능 및 전원 예산 확인 필요; 5 V 신호는 직접 입력하지 않는다. 먼저 보유 단일 ESP32로 검증하고 추가 부품은 필요에 따라 선택. 정확한 보드 및 추가 장치 모델 미확인, 배선/펌웨어/실측 미수행. 참고 https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/schematic-checklist.html .
+
+### 실물 실험 구매 후보 (2026-12-17)
+예산 미정, 보유 ESP32 및 확장보드 재사용. 1순위 Sipeed Tang Nano 20K (GW2AR-LV18, 20736 LUT4, 15552 FF, 48 18x18 multipliers, 828Kbit block SRAM, 64Mbit SDRAM, onboard programmer/USB UART); 보드 해외구매 가격 비교 약 4~5만원, 브레드보드 3~5천원, 점퍼선 3~5천원, USB 데이터 케이블 4~8천원, 기본 예상 합계 5~6.8만원 배송비 제외. 초기 FPGA 단독 USB UART로 MAC/타일부터 검증, ESP32 연결은 후속 선택. Gowin과 기존 Xilinx LUT/LC 수치는 직접 비교 불가. 구매 전에 대상 FPGA 합성 및 pin/voltage 검토 권장; 전체 ORIGIN fitting 미보장. 후속 선택: 멀티미터, 3.3V 호환 로직 분석기, 전류 측정 모듈, 필요시 추가 ESP32. 외부 SRAM/SD 및 별도 JTAG은 초기 필수 아님. 전원 각각 USB, 신호 연결 시 공통 GND 및 I/O bank 전압 확인, 5V GPIO 직접 입력 금지. 공식 자료 https://wiki.sipeed.com/hardware/en/tang/tang-nano-20k/nano-20k.html ; 가격 비교 https://catalog.11st.co.kr/pc/445509878?poc=pc&sortCds=DLV_INCLUDE . 구매, 합성, 실측은 아직 하지 않음.
