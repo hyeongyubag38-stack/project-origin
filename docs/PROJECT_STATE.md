@@ -3,7 +3,15 @@
 갱신: 2026-12-17 (KST)  
 검토 기준 main 코드: [577975a](https://github.com/hyeongyubag38-stack/project-origin/commit/577975abb52cf71fe138e66abb44f5070f863b14) (2026-12-16 10:58 KST). 문서 커밋과 RTL 기준 커밋을 구분한다.
 
-## 최신 변경 및 재개 지점 — REV02 (2026-12-17)
+## REV03 — adaptive 자동 분할 정책의 명령별 보존 (2026-12-17)
+- 문제: origin_top_v1의 matrix mode는 이미 mode[tail]을 command handshake에서 저장한다. adaptive controller는 live auto_enable로 모든 owner의 자동 분할을 전역 제어하여 수락 이후 입력 변화가 기존 작업의 정책을 바꾸었다.
+- 설계: 현재 4타일 구조에 auto_job[3:0] (owner slot당 1 bit) 추가. cmd_valid && cmd_ready에서 해당 slot만 auto_enable을 캡처. owner 후보 선정과 split_ready 모두 auto_job[owner]에 종속. helper의 정책은 0, 결과 소비 시 owner/helper의 metadata clear, reset 시 전부 clear. reset 중 split 차단. 기존 bandwidth/adjacency/remaining/gain/grant/command-loading guard, 외부 포트, 데이터 경로, matrix mode, HCA scheduler 및 banked memory는 변경하지 않는다. 설정은 작업별 권한이지 split 실행 보장이 아니다. 외부 pin을 동작 중 전역 override로 사용하는 의미는 제거한다. 현재 타일 4개는 기존 구조의 크기이며 미래 N-tile parameterization은 별도 과제.
+- RTL: [6e7c44f](https://github.com/hyeongyubag38-stack/project-origin/commit/6e7c44f3c89973bb70441919f031a42cca1cb654), hardware/rtl/origin_top_v1.v.
+- Test: [cda8897](https://github.com/hyeongyubag38-stack/project-origin/commit/cda8897558bad0a3fbd036e1601e0951423dfdd8), hardware/tests/origin_auto_latch_tb.v. 16 B/clock K64, disabled->pin high, enabled->pin low, concurrent disabled/enabled, signed input reference arithmetic for 5 completed 2x2 jobs, slot reuse, reset abort and recovery. Monitor checks owner permission, helper isolation, expected splits and result counts. Expected PASS marker REV03 AUTO LATCH PASS completed=5 splits=2 mixed_splits=1 reset_abort=1. Expected counts are not measured results yet.
+- CI: [6661885](https://github.com/hyeongyubag38-stack/project-origin/commit/666188542f04770add4f9874acfc0bfa969fe813), .github/workflows/rev03-auto-latch.yml. Existing rtl-test.yml includes original top-level test and benchmark. At first workflow list lookup, no runs returned for new head; execution outcome unverified. Local simulation/synthesis not run. Last verified technical baseline remains REV02 d79bbdc 27/27.
+- Next: inspect dedicated workflow logs and existing top/benchmark regression for arithmetic and policy preservation; correct failures. Compare baseline/new resource count and cycles if needed (4 logical metadata bits are not a measured FF/LUT delta). Then REV04 topology cost division optimization per feedback; preserve legal topologies and deterministic ties.
+
+## 이전 변경 및 재개 지점 — REV02 (2026-12-17)
 
 - 사용자 결정: 외부 피드백을 출발점으로 프로젝트 전체 재정비를 진행하며 모든 개발 관련 결정/변경/검증/오류/다음 작업을 GitHub에 기록하고 정정한다. 상세 기록과 전체 로드맵: [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). 새 채팅에서 이 파일도 먼저 읽는다.
 - 최신 RTL 변경: [5a52209](https://github.com/hyeongyubag38-stack/project-origin/commit/5a522093c53755d4cae3543c4dc1a6a73cda27d4). 검증 코드: [d79bbdc](https://github.com/hyeongyubag38-stack/project-origin/commit/d79bbdc61056d8950bec050d8a6ed82d86f01a7a).
