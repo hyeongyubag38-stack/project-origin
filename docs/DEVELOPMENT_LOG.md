@@ -93,3 +93,6 @@ ESP32-WROOM-32 추정 보드의 정확한 레귤레이터 및 열 특성 미확�
 
 ### ESP32 패키지 파일 부재 확인 (2026-12-17)
 사용자 재시도 화면: ESP32 Dev Module COM4 표시, platform not installed 재발; 기본 Arduino15 경로의 3.3.1 폴더를 Windows가 찾지 못함. 기본 경로에서 파일 부재 확인, IDE가 다른 data 경로를 사용하는 가능성은 배제하지 않음. IDE 저장/패키지 제거/종료, 잔여 esp32 패키지 폴더를 packages 외부로 백업 이동, 디스크 여유 확인, 3.3.1 재설치 및 Platform installed 출력 확인, 실제 platform.txt 존재 및 최소 스케치 Verify. 설치 실패 시 첫 오류 로그 확보. 다른 보드/스케치 삭제 금지. 공식 지원 https://support.arduino.cc/hc/en-us/articles/360020846379-Compilation-error-Platform-not-found-platform-not-installed . 해결 아직 미확인; 코드 변경 없음.
+
+### ESP32 4.0.0 클린 재설치로 진단 전환 (2026-12-18)
+사용자는 3.3.1 플랫폼 인식 실패 후 4.0.0 재사용을 제안. 4.0.0에서 컴파일/링크까지 진행한 이력은 있으나 성공한 이력은 아님. IDE 2 자체는 유지, 스케치 저장 후 Boards Manager에서 3.3.1 제거, IDE 완전 종료, 기본 Arduino15/packages 하위 esp32 잔여 폴더를 packages 외부로 백업 이동(없으면 생략), %LOCALAPPDATA%/arduino/sketches 임시 빌드 캐시 정리(실제 소스/라이브러리 보존), 4.0.0 설치 완료 출력 확인 및 IDE 재시작. ESP32 Dev Module 재선택, 최소 Serial.begin(115200)/delay 스케치 Verify로 보드 패키지 문제 분리. 성공 시 원본 v0.1 Verify 및 COM 포트 업로드, 115200 모니터 확인 단계로 진행. 실패 시 첫 오류 로그 확보. 설치/컴파일/실기동 결과 미확인, RTL 및 펌웨어 변경 없음. 참고 https://support.arduino.cc/hc/en-us/articles/4407225360018-Uninstall-boards-from-Arduino-IDE .
