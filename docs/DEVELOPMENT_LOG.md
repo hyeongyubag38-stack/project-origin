@@ -99,3 +99,6 @@ ESP32-WROOM-32 추정 보드의 정확한 레귤레이터 및 열 특성 미확�
 
 ### ESP32 OLED 표시 장치 진단 실험 (2026-12-18)
 사용자는 ESP32에 OLED를 연결한 상태에서 테스트 코드 요청. 독립 스케치 `experiments/esp32/origin_oled_test/origin_oled_test.ino` 추가(커밋 ef7fdd4efabc2abf4145d981abfda66431432a34). 가정: 4핀 I2C SSD1306 128x64, 일반 ESP32 GPIO21 SDA/GPIO22 SCL, 모듈 3.3V 지원 여부 확인. Adafruit SSD1306/GFX 설치 필요. 100kHz I2C, 0x3C/0x3D ACK 검색 및 초기화 상태 시리얼 115200 출력; ORIGIN 제목/주소/증가 카운터/막대 1초마다 갱신. ACK/초기화 성공은 실제 화면 정상 표시를 보장하지 않음. 다른 OLED 컨트롤러(SH1106 등), 화면 크기 및 배선 미확인. Arduino 컴파일/업로드 및 실물 검증 미실시. 기존 MAC 스케치와 RTL 변경 없음. 이후 화면 정상 확인 후 MAC 성능/메모리 상태 표시 검토. 참고 https://docs.espressif.com/projects/arduino-esp32/en/latest/api/i2c.html ; https://learn.adafruit.com/monochrome-oled-breakouts/arduino-library-and-examples .
+
+### ESP32 OLED 실물 출력 확인 (2026-12-18)
+사용자 사진에서 ESP32 확장보드 및 4핀 OLED(GND/VCC/SDA/SCL) 연결 상태, OLED에 `ORIGIN`, `OLED DISPLAY TEST`, `I2C: 0x3C`, COUNT 일부 및 진행 막대 테두리 일부 출력 확인. 실제 OLED 화면 출력 및 해당 테스트 펌웨어 실행 확인; I2C 주소 0x3C. 단일 정지 사진으로 카운터 갱신/막대 움직임, 전체 픽셀의 정상 출력, 장시간 안정성, 정확한 컨트롤러/코어 버전은 확인 불가. 소프트웨어 MAC 정확성 및 성능은 아직 미검증. 다음 권장 단계: 기존 MAC v0.1 시험 독립 검증 후 OLED에 실제 연산 진행/성공 여부/측정 시간 표시(v0.2 별도 스케치); OLED 갱신 비용은 벤치마크 타이밍에서 분리. 원본 사진 및 개인 정보는 공개 저장소에 올리지 않음. 코드 변경 없음.
