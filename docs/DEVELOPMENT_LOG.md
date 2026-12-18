@@ -96,3 +96,6 @@ ESP32-WROOM-32 추정 보드의 정확한 레귤레이터 및 열 특성 미확�
 
 ### ESP32 4.0.0 클린 재설치로 진단 전환 (2026-12-18)
 사용자는 3.3.1 플랫폼 인식 실패 후 4.0.0 재사용을 제안. 4.0.0에서 컴파일/링크까지 진행한 이력은 있으나 성공한 이력은 아님. IDE 2 자체는 유지, 스케치 저장 후 Boards Manager에서 3.3.1 제거, IDE 완전 종료, 기본 Arduino15/packages 하위 esp32 잔여 폴더를 packages 외부로 백업 이동(없으면 생략), %LOCALAPPDATA%/arduino/sketches 임시 빌드 캐시 정리(실제 소스/라이브러리 보존), 4.0.0 설치 완료 출력 확인 및 IDE 재시작. ESP32 Dev Module 재선택, 최소 Serial.begin(115200)/delay 스케치 Verify로 보드 패키지 문제 분리. 성공 시 원본 v0.1 Verify 및 COM 포트 업로드, 115200 모니터 확인 단계로 진행. 실패 시 첫 오류 로그 확보. 설치/컴파일/실기동 결과 미확인, RTL 및 펌웨어 변경 없음. 참고 https://support.arduino.cc/hc/en-us/articles/4407225360018-Uninstall-boards-from-Arduino-IDE .
+
+### ESP32 OLED 표시 장치 진단 실험 (2026-12-18)
+사용자는 ESP32에 OLED를 연결한 상태에서 테스트 코드 요청. 독립 스케치 `experiments/esp32/origin_oled_test/origin_oled_test.ino` 추가(커밋 ef7fdd4efabc2abf4145d981abfda66431432a34). 가정: 4핀 I2C SSD1306 128x64, 일반 ESP32 GPIO21 SDA/GPIO22 SCL, 모듈 3.3V 지원 여부 확인. Adafruit SSD1306/GFX 설치 필요. 100kHz I2C, 0x3C/0x3D ACK 검색 및 초기화 상태 시리얼 115200 출력; ORIGIN 제목/주소/증가 카운터/막대 1초마다 갱신. ACK/초기화 성공은 실제 화면 정상 표시를 보장하지 않음. 다른 OLED 컨트롤러(SH1106 등), 화면 크기 및 배선 미확인. Arduino 컴파일/업로드 및 실물 검증 미실시. 기존 MAC 스케치와 RTL 변경 없음. 이후 화면 정상 확인 후 MAC 성능/메모리 상태 표시 검토. 참고 https://docs.espressif.com/projects/arduino-esp32/en/latest/api/i2c.html ; https://learn.adafruit.com/monochrome-oled-breakouts/arduino-library-and-examples .
