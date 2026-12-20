@@ -174,3 +174,5 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 - Diagnosis pending: index download or IDE/CLI initialization issue, independent of ESP32 USB/CP2102 enumeration.
 - Triage: close all IDE windows, verify internet, disconnect ESP32, restart IDE and allow 3–5 minutes for initialization. Check accessibility of https://downloads.arduino.cc/packages/package_index.json, https://downloads.arduino.cc/libraries/library_index.json.gz and https://espressif.github.io/arduino-esp32/package_esp32_index.json; try another network if downloads fail. If still blank, inspect earliest output lines for index/CLI errors before modifying caches. Preserve existing sketches and installed packages.
 - Status: resolution and target hardware tests not yet verified.
+
+- Follow-up: user reports ESP32 board package installation failed with a network-related message. Exact error text is not yet available; test another network, retry the stable Espressif board package, and capture full installation error if it persists. No hardware failure or successful installation inferred.
