@@ -178,3 +178,19 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 - Follow-up: user reports ESP32 board package installation failed with a network-related message. Exact error text is not yet available; test another network, retry the stable Espressif board package, and capture full installation error if it persists. No hardware failure or successful installation inferred.
 
 - Follow-up screenshot: board index now loads, Espressif platform `esp32:esp32:3.3.12` selected. Installation fails after listing `arduino:dfu-util@0.11.0-arduino5` and `esp32:esp-rv32@2601`, with `Error: 13 INTERNAL: Download failed: performing HEAD request` to `release-assets.githubusercontent.com`. Error suffix is clipped; root cause (timeout, TLS, proxy, or connectivity) is unconfirmed. Proposed reversible timeout mitigation: close IDE, back up `%USERPROFILE%\.arduinoIDE\arduino-cli.yaml`, set `network.connection_timeout: 600s` (merge with existing network mapping), restart and retry. Do not delete packages or disable security controls. Capture complete error if retry fails. Official CLI configuration: https://docs.arduino.cc/arduino-cli/configuration .
+
+### New laptop: installation reported complete (2026-12-21)
+- User reports all required installation completed after board package download troubleshooting. Exact installed versions and the effective fix have not been independently verified.
+- Next validation: connect ESP32 via USB, select ESP32 Dev Module and actual CP2102 COM port (not Bluetooth), set Upload Speed to 115200, upload a minimal serial sketch, and open serial monitor at 115200 baud.
+```cpp
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+  Serial.println("PROJECT ORIGIN READY");
+}
+void loop() {
+  Serial.println("ESP32 ONLINE");
+  delay(1000);
+}
+```
+- Acceptance: repeated `ESP32 ONLINE` once per second. Upload and serial communication still pending verification; follow with OLED and previously validated matrix benchmark restoration.
