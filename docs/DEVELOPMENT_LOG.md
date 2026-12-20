@@ -141,3 +141,6 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 
 ### COM4 반복 오류 및 포트 식별 안내 (2026-12-20)
 사용자 USB 재연결 후 COM4 open error OSError 121/exit2 반복, COM 번호 변화가 없다고 보고. 같은 USB 장치에 동일 COM 번호가 재할당될 수 있으므로 번호 변경 자체는 성공 조건 아님. Windows Device Manager > Ports(COM & LPT) 목록을 켠 상태로 분리/연결 시 해당 항목의 disappearance/reappearance 확인(필요 시 새로 고침, 숨김 장치 항목 제외). 변화 없으면 ESP32 본체의 USB 데이터 커넥터, cable, PC USB port, 기타 장치/driver 인식 상태 점검; 올바른 포트가 확인되어도 열기 실패 시 serial monitor/다른 IDE/프로그램 종료 및 PC 재시작 후 재시도. 정확 원인/해결 미확인. 코드 변경 없음.
+
+### COM3/COM4 블루투스 직렬 링크 식별 (2026-12-20)
+사용자 장치 관리자에서 COM3/COM4 모두 ‘표준 Bluetooth 직렬 링크’로 표시된다고 보고. 두 포트는 ESP32 USB-UART 업로드 대상 포트로 볼 수 없으며, 기존 open/write timeout과 일치. ESP32 USB-UART 장치가 별도로 인식되는지 확인 필요: OLED/확장보드 전원 차단 및 필요시 분리, ESP32 모듈의 데이터 USB 포트에 알려진 데이터 가능 케이블로 PC 직접 연결, Device Manager > Ports 및 Other devices/USB controllers에서 분리/연결 시 나타나는 장치 확인. USB-SERIAL CH340/CP210x/USB Serial Device 등 실제 장치명 또는 hardware IDs 확인 후 해당 공식 드라이버만 검토; 임의 COM 선택/무작위 드라이버 설치 금지. 정확한 USB 인식 실패 원인 미확정. 코드 변경 없음.
