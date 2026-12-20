@@ -153,3 +153,6 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 
 ### Espressif package index URL 및 USB 인식 구분 (2026-12-20)
 사용자 제시 https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json 확인: Espressif Systems 보드 매니저 JSON (4.0.0 등 core/tool download metadata). 공식 설치 권장 URL https://espressif.github.io/arduino-esp32/package_esp32_index.json . 보드 컴파일 패키지와 Windows USB-UART 장치 인식은 별개. 현재 컴파일 성공 및 esptool 실행 확인으로 core 설치는 기능하는 상태; URL 추가/변경으로 USB 포트 리셋 실패 해결 기대 근거 없음. ESP32 본체 USB 연결 시 unknown device 변화 확인, 데이터 케이블/포트/본체 단독 비교 후 정상 USB enumeration 및 chip-specific driver 확인 권장. 패키지 재설치/코드 변경 없음, 문제 미해결. 공식 https://docs.espressif.com/projects/arduino-esp32/en/latest/installing.html ; https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/establish-serial-connection.html .
+
+### USB 인식 오류 지속 (2026-12-21)
+사용자 패키지 URL 검토 이후에도 노트북 USB 인식 오류 지속 및 COM4 open error 재발. 기존 COM4가 Bluetooth 직렬 링크임을 확인했으므로 추가 IDE 재설치/버전 변경/COM3/4 업로드 재시도보다 USB enumeration 복구 우선. ESP32 본체 단독(전원 차단 후 OLED/확장보드 분리), 검증된 다른 데이터 케이블 및 다른 PC USB 단자, 가능하면 다른 노트북 교차시험. Unknown USB 장치(포트 리셋 실패)가 ESP32 분리 시 사라지는지, 교체 케이블/다른 PC 사용 결과 확인 필요. 모든 조건에서 같은 오류면 USB 커넥터/USB-UART 등 하드웨어 문제 가능성 상승하나 확정 아님. 실제 장치 VID/PID/정상 포트 확보 전 무작위 드라이버 설치 금지. 기존 소스 변경 없음.
