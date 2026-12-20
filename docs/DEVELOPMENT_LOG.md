@@ -194,3 +194,5 @@ void loop() {
 }
 ```
 - Acceptance: repeated `ESP32 ONLINE` once per second. Upload and serial communication still pending verification; follow with OLED and previously validated matrix benchmark restoration.
+
+- Serial smoke test compilation PASS (screenshot): ESP32 Dev Module; sketch flash 269048/1310720 bytes (20%), reported global memory 22116/327680 bytes (6%). Upload fails before hardware communication with `Failed uploading: no upload port provided`; IDE status indicates disconnected. Select actual USB COM port, or if not enumerated inspect Device Manager and install official Silicon Labs CP210x Universal Windows Driver if CP2102 has a warning. Bluetooth COM ports are not ESP32 USB ports. Hardware upload/serial output remain unverified.
