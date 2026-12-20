@@ -147,3 +147,6 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 
 ### ESP32 실제 USB 데이터 단자 위치 확인 (2026-12-20)
 사용자 보드 상세 사진에서 확장보드에 ESP32 개발보드 장착, ESP32 본체 왼쪽 중앙 EN/BOOT 버튼 사이 Micro-USB 단자 확인. USB 업로드용으로 해당 ESP32 모듈의 Micro-USB를 노트북 데이터 케이블로 연결하도록 안내; 확장보드 왼쪽 외곽 USB-C/Micro-USB/DC 전원 입력은 데이터 업로드 대상이라고 단정하지 않음. OLED 4개 선은 보드 하단 왼쪽 전원 헤더 인근으로 보이므로 정확한 연결 미확인, 모든 전원을 끈 상태에서 일단 분리 후 단독 테스트 권장. 장치 관리자(작업 관리자와 구분) 스크린샷 불가 시 휴대폰 사진 또는 장치명 문자 전달 요청. USB 인식/업로드 성공 아직 미확인. 사진 및 개인정보 미업로드, 코드 변경 없음.
+
+### 장치 관리자 USB 포트 리셋 실패 관찰 (2026-12-20)
+사용자 사진에서 Ports 목록에 Bluetooth COM3/COM4만 존재, USB controllers 아래 노란 경고 `알 수 없는 USB 장치(포트 다시 설정 실패)` 확인. ESP32 USB 분리 시 경고가 사라지는지 확인 전 해당 장치 동일성 미확정. 동일 장치라면 USB enumeration 단계 실패로 VID/PID/USB-UART 정상 인식 전 단계(단순 CP210x/CH340 드라이버 미설치로 확정하지 않음). 모든 전원 끈 뒤 OLED/확장보드 분리, ESP32 본체 데이터 케이블 직접 PC 연결, 알려진 데이터 케이블/다른 포트/PC 재시작/다른 PC 비교. 해당 장치로 확인된 unknown USB 항목만 제거 후 재연결/하드웨어 변경 검색 가능(USB root hub/host controller/Bluetooth 제거 금지). 계속 재발 시 board USB 커넥터/USB-UART/전원 또는 PC USB 경로 의심, 손상 확정 아님. 속성 일반 오류 코드/하드웨어 ID 확인 요청. 공식 참고 https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/case-study--troubleshooting-an-unknown-usb-device-by-using-etw-and-netmon ; https://support.microsoft.com/ko-kr/windows/hardware/drivers/error-codes-in-device-manager-in-windows . 코드 변경 없음, 사진 미업로드.
