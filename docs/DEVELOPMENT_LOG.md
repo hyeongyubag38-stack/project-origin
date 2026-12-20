@@ -123,3 +123,6 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 
 ### ESP32 SHA256d 최대 최적화 수준 추정 (2026-12-20; 순수 기술 질문)
 현재 보드를 classic ESP32로 가정(정확 모델 미확인). 외부 개발자 보고: NerdMiner-Modded 약 950 kH/s sustained(하드웨어 약 930kH/s + 제2코어 SW 약 25kH/s), 해당 루프/엔진 240MHz에서 228 CPU cycles/nonce 모델 ~1.05MH/s 조건부 하드웨어 경로 ceiling(보편적 칩 최대치로 확정 아님); 다른 프로젝트 ~990kH/s 및 ~1MH/s. 합리적 최적화 목표 약 0.9~1.0MH/s at supported 240MHz 조건, 1.1MH/s stretch goal은 검증되지 않았고 2~10MH/s 단일 classic ESP32 기대 근거 없음. 80MHz 성능은 CPU/APB/엔진 경로 및 코드에 따라 다르므로 240MHz 값 단순 비례 금지. 단일 SHA-256과 Bitcoin SHA256d nonce/s, MAC/s 별도; 보드 모델, 정확도/유효 해시, thermal/power/sustained 측정 없이는 수치 보장 불가. 80MHz 기존 기준 유지, 새 구현/클럭 변경/로드맵 변경 없음. 자료 https://github.com/BitMaker-hub/NerdMiner_v2/discussions/834 ; https://github.com/bdlglua/NerdMiner-Modded-rewrite/blob/main/README.md ; https://documentation.espressif.com/ESP32_datasheet_en.pdf .
+
+### 2보드 SHA256d 스케일링 가정 (2026-12-20; 순수 질문)
+동일 classic ESP32 2개, 각 0.9~1.0MH/s 최적화가 실현된다고 가정하면 서로 겹치지 않는 nonce 범위/작업을 독립 실행해 aggregate 1.8~2.0MH/s 이상적 예상, 1.1MH/s stretch 각각이면 2.2MH/s 가정(미검증). 한 보드의 단일 해시 지연은 개선되지 않음; 작업 중복 방지와 유효 결과 검증, 각각 전력/열 조건 필요. 80MHz 실측 해시 성능 없음. 동일 hashprice 가정 총매출 2MH/s 약 0.00179원/월(전기료 제외 기대값). 오프로딩/AI 병렬화에는 통신 및 분할/합산 비용 때문에 선형 확장 보장 없음. 구매/실행/설계 변경 없음.
