@@ -162,3 +162,6 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 
 ### 예비 USB 케이블 없는 경우의 복구 절차 (2026-12-21)
 사용자 교체 케이블 미보유. 확인된 ESP32 대응 unknown USB 장치만 장치 관리자에서 제거(드라이버 패키지 삭제 불필요), USB 분리 및 Windows 재시작, 전원 차단 상태에서 OLED/확장보드 분리 후 기존 케이블을 본체에 직접 다른 PC USB 단자로 연결. 허브/외부전원 사용하지 않음. 정상 포트 생성 여부 확인. 같은 케이블로 다른 Micro-USB 데이터 가능한 기기 또는 다른 PC 교차시험이 가능하면 수행. 계속 port-reset failure면 케이블과 board USB path 문제 분리에는 교차시험/대체 케이블 필요; ESP32 현재 firmware에 OTA 미구현이므로 USB 인식 없이 무선 업로드로 바로 대체 불가. 해결 여부 미확인, 기존 코드 변경 없음.
+
+### 다른 노트북에서 CP2102 USB-UART 인식 확인 (2026-12-21)
+사용자 교차시험 사진: 다른 Windows 노트북 Device Manager > Other devices에 `CP2102 USB to UART Bridge Controller` 노란 경고로 표시. USB enumeration 성공 및 USB-UART chip 식별(해당 USB 연결 변화로 최종 확인 권장), 기존 보드/케이블 완전 고장 가능성 감소; 일시 접촉 문제 배제 불가. 현재는 VCP driver 미설치/미연결 가능성 높음(장치 속성 code 확인 필요). Silicon Labs 공식 CP210x Universal Windows Driver 다운로드/압축 해제, 해당 장치 우클릭 Driver update > Browse my computer, extracted folder/include subfolders 지정; 성공 시 Ports(COM & LPT)에서 CP210x COM 번호 확인, Arduino 실제 포트 선택/업로드. 원래 노트북의 port reset failure는 별개 단계일 수 있으므로 드라이버 설치만으로 해결 보장 없음. 해당 공식 https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads . 실제 VCP 설치/COM/업로드 아직 미확인. 코드 변경 없음.
