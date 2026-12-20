@@ -132,3 +132,6 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 
 ### OLED 재연결 컴파일 라이브러리 오류 (2026-12-20)
 사용자 IDE 2.3.11 화면: ESP32 Dev Module/COM 선택, `fatal error: Adafruit_GFX.h: No such file or directory`로 컴파일 중단. OLED 배선/ESP32 보드 실행과 별개인 헤더 검색 단계 오류. Library Manager에서 `Adafruit GFX Library`(Adafruit), `Adafruit SSD1306`(Adafruit) 설치, 의존성 Adafruit BusIO 등 모두 설치 선택, 재검증. 이미 설치 표시 시 스케치북 위치/IDE 재시작 확인. 실제 설치·해결 여부 미검증. 코드/RTL 변경 없음. 개인 로컬 경로/사진 미업로드.
+
+### OLED 코드 컴파일 성공, COM 포트 업로드 오류 (2026-12-20)
+사용자 Arduino IDE 화면: sketch 327481 bytes(24% reported), global RAM 24784 bytes(7% reported), 이전 missing Adafruit_GFX 해결되어 컴파일 성공. esptool v5.3.1 serial COM4 `Could not open COM4, the port is busy or doesn't exist`, OSError(22,...,121), upload exit 2. 포트 자체 열기 실패이며 OLED 코드나 bootloader handshake 단계 오류 아님. IDE serial monitor/plotter/다른 프로세스 종료, USB 분리 후 ESP32 모듈 자체 USB 데이터 커넥터에 재연결, Tools>Port 또는 Device Manager (COM & LPT)에서 실제 나타나는 포트 재선택; 다른 케이블/USB 포트 및 PC 재시작 시도. 여전히 미인식이면 USB-UART 드라이버 유형/상태 확인, 배선 문제가 의심되면 모든 전원 분리 후 OLED를 임시 제거해 단독 보드 진단. BOOT 시도는 포트 정상 open 이후 연결 실패 시 별도. 원인 및 업로드 해결 미확인; 코드 변경 없음. 참고 https://docs.espressif.com/projects/esptool/en/latest/esp32/esptool/basic-options.html .
