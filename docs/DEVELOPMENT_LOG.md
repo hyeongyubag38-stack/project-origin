@@ -138,3 +138,6 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 
 ### OLED 재연결: COM3 열림 후 serial write timeout (2026-12-20)
 사용자 화면에서 컴파일 성공(327481 bytes/24784 global RAM), COM3 및 Connecting...까지 진행 후 `A serial exception error occurred: Write timeout`(pySerial), exit status 1. 이전 COM4 open 오류와 구분: 포트 open 이후 write 실패로 USB 케이블/USB-UART 드라이버/전원/물리 배선/잘못된 포트 후보, 정확 원인 미확정. 우선 전원 및 USB 분리 후 OLED와 확장보드를 분리해 ESP32 단독 USB 데이터 연결(직접 PC, 다른 케이블/포트), Device Manager 포트 제거/등장 확인, upload speed 115200, serial monitor 종료 후 업로드. 연결 handshake 실패 시 BOOT 수동 모드 시도, 여전히 write timeout이면 해당 USB-UART 드라이버 상태와 다른 PC/케이블 확인. 정상 업로드 후 전원 차단하여 OLED 기존 핀 재연결. 코드/RTL 변경 없음, 해결 미확인. 공식 참고 https://docs.espressif.com/projects/esptool/en/latest/esp32/troubleshooting.html .
+
+### COM4 반복 오류 및 포트 식별 안내 (2026-12-20)
+사용자 USB 재연결 후 COM4 open error OSError 121/exit2 반복, COM 번호 변화가 없다고 보고. 같은 USB 장치에 동일 COM 번호가 재할당될 수 있으므로 번호 변경 자체는 성공 조건 아님. Windows Device Manager > Ports(COM & LPT) 목록을 켠 상태로 분리/연결 시 해당 항목의 disappearance/reappearance 확인(필요 시 새로 고침, 숨김 장치 항목 제외). 변화 없으면 ESP32 본체의 USB 데이터 커넥터, cable, PC USB port, 기타 장치/driver 인식 상태 점검; 올바른 포트가 확인되어도 열기 실패 시 serial monitor/다른 IDE/프로그램 종료 및 PC 재시작 후 재시도. 정확 원인/해결 미확인. 코드 변경 없음.
