@@ -126,3 +126,6 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 
 ### 2보드 SHA256d 스케일링 가정 (2026-12-20; 순수 질문)
 동일 classic ESP32 2개, 각 0.9~1.0MH/s 최적화가 실현된다고 가정하면 서로 겹치지 않는 nonce 범위/작업을 독립 실행해 aggregate 1.8~2.0MH/s 이상적 예상, 1.1MH/s stretch 각각이면 2.2MH/s 가정(미검증). 한 보드의 단일 해시 지연은 개선되지 않음; 작업 중복 방지와 유효 결과 검증, 각각 전력/열 조건 필요. 80MHz 실측 해시 성능 없음. 동일 hashprice 가정 총매출 2MH/s 약 0.00179원/월(전기료 제외 기대값). 오프로딩/AI 병렬화에는 통신 및 분할/합산 비용 때문에 선형 확장 보장 없음. 구매/실행/설계 변경 없음.
+
+### OLED 배선 재연결 진단 (2026-12-20)
+사용자 OLED 선이 빠진 후 코드 재요청. 사진에서 ESP32 및 G/V/S 확장보드, 4핀 OLED 배선 관찰되나 실제 각 GPIO/전원 rail 전압 확정 불가. USB 및 외부 전원 분리 후 기존 성공 배선 GND↔GND, VCC↔검증된 3.3V, SDA↔D21(GPIO21) S row, SCL↔D22(GPIO22) S row 복원 권장. 확장보드 V rail/jumper 전압 확인 전 5V 연결 금지. `experiments/esp32/origin_oled_reconnect/origin_oled_reconnect.ino`(9c3baeb28c6c56fb61dc5f9ba1b7fc57284f1557) 추가: 128x64 SSD1306, 100kHz, 0x3C/0x3D ACK 탐색, 115200 반복 상태 출력 및 1초 카운터, 연산 workload 없음. 디스플레이 실제 시각 확인 필요. 다른 핀 연결 시 사용자 실측/라벨 확인 후 상수 변경. v0.3 기존 headless fallback 유지(시리얼 `t` 가능), RTL/기존 MAC 코드 변경 없음. 실제 재연결/컴파일 미확인. 사진 자체 미업로드.
