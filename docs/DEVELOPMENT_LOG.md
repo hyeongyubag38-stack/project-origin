@@ -129,3 +129,6 @@ OLED 실물 출력 확인 이후 사용자 다음 단계 진행 요청. 기존 v
 
 ### OLED 배선 재연결 진단 (2026-12-20)
 사용자 OLED 선이 빠진 후 코드 재요청. 사진에서 ESP32 및 G/V/S 확장보드, 4핀 OLED 배선 관찰되나 실제 각 GPIO/전원 rail 전압 확정 불가. USB 및 외부 전원 분리 후 기존 성공 배선 GND↔GND, VCC↔검증된 3.3V, SDA↔D21(GPIO21) S row, SCL↔D22(GPIO22) S row 복원 권장. 확장보드 V rail/jumper 전압 확인 전 5V 연결 금지. `experiments/esp32/origin_oled_reconnect/origin_oled_reconnect.ino`(9c3baeb28c6c56fb61dc5f9ba1b7fc57284f1557) 추가: 128x64 SSD1306, 100kHz, 0x3C/0x3D ACK 탐색, 115200 반복 상태 출력 및 1초 카운터, 연산 workload 없음. 디스플레이 실제 시각 확인 필요. 다른 핀 연결 시 사용자 실측/라벨 확인 후 상수 변경. v0.3 기존 headless fallback 유지(시리얼 `t` 가능), RTL/기존 MAC 코드 변경 없음. 실제 재연결/컴파일 미확인. 사진 자체 미업로드.
+
+### OLED 재연결 컴파일 라이브러리 오류 (2026-12-20)
+사용자 IDE 2.3.11 화면: ESP32 Dev Module/COM 선택, `fatal error: Adafruit_GFX.h: No such file or directory`로 컴파일 중단. OLED 배선/ESP32 보드 실행과 별개인 헤더 검색 단계 오류. Library Manager에서 `Adafruit GFX Library`(Adafruit), `Adafruit SSD1306`(Adafruit) 설치, 의존성 Adafruit BusIO 등 모두 설치 선택, 재검증. 이미 설치 표시 시 스케치북 위치/IDE 재시작 확인. 실제 설치·해결 여부 미검증. 코드/RTL 변경 없음. 개인 로컬 경로/사진 미업로드.
