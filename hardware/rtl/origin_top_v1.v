@@ -100,6 +100,9 @@ assign live_mask={{2{status[1]!=0}},{2{status[0]!=0}}};
 assign load_busy=loading;
 reg mode[0:1];reg [3:0] masks[0:1];reg [6:0] ks[0:1];reg [4:0] bws[0:1];
 reg head,tail,loading;
+// When completely empty, either matrix slot can become the head/tail.
+// In-flight FIFO ordering is unchanged; no remap while any job/result lives.
+wire alloc_slot=(idle && !load_allow[tail] && load_allow[!tail]) ? !tail : tail;
 reg [5:0] word_index;
 // Track the physical beat address: [5:3] lane, [2:0] beat in lane.
 // ks[tail] is captured on command acceptance and stable during loading.
@@ -115,7 +118,7 @@ wire ready,changed,invalid,cv,ct;
 
 wire launch=run_enable && state==0 && status[head]==2 && !result_valid;
 assign computing=state!=0;
-assign cmd_ready=!reset&&!loading&&load_allow[tail]&&status[tail]==0&&k_len>=1&&k_len<=64&&(bandwidth==4||bandwidth==8||bandwidth==16)&&(auto_mode||requested_mask==0||requested_mask==1||requested_mask==2||requested_mask==3||requested_mask==4||requested_mask==8||requested_mask==12||requested_mask==15);
+assign cmd_ready=!reset&&!loading&&load_allow[alloc_slot]&&status[alloc_slot]==0&&k_len>=1&&k_len<=64&&(bandwidth==4||bandwidth==8||bandwidth==16)&&(auto_mode||requested_mask==0||requested_mask==1||requested_mask==2||requested_mask==3||requested_mask==4||requested_mask==8||requested_mask==12||requested_mask==15);
 assign data_ready=loading&&!reset;
 origin_topology_v1 selector(clk,reset,launch,mode[head],masks[head],ks[head],bws[head],{4{computing}},ready,links,changed,invalid);
 reg [15:0] need,take;
@@ -161,7 +164,10 @@ if(reset) begin
 status[0]<=0;status[1]<=0;head<=0;tail<=0;loading<=0;word_index<=0;state<=0;t<=0;staged<=0;stage_a<=0;stage_b<=0;reads<=0;cycles<=0;result_valid<=0;result<=0;result_mask<=0;result_reads<=0;result_cycles<=0;
 end else begin
 if(result_valid&&result_ready) result_valid<=0;
-if(cmd_valid&&cmd_ready) begin status[tail]<=1;mode[tail]<=auto_mode;masks[tail]<=requested_mask;ks[tail]<=k_len;bws[tail]<=bandwidth;loading<=1;word_index<=0;end
+if(cmd_valid&&cmd_ready) begin
+ status[alloc_slot]<=1;mode[alloc_slot]<=auto_mode;masks[alloc_slot]<=requested_mask;ks[alloc_slot]<=k_len;bws[alloc_slot]<=bandwidth;loading<=1;word_index<=0;
+ if(alloc_slot!=tail) begin head<=alloc_slot;tail<=alloc_slot;end
+end
 if(data_valid&&data_ready) begin
 
 if(PACKED_INPUT ? (lane_end && word_index[5:3]==3'd7) : (word_index==63)) begin

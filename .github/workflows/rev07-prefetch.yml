@@ -38,6 +38,7 @@ jobs:
             grep -Fx 'PARTIAL_RESET_PASS MODE=0' /tmp/rev07.log
             grep -Fx 'PARTIAL_RESET_PASS MODE=1' /tmp/rev07.log
             grep -Fx 'PENDING_RESET_PASS' /tmp/rev07.log
+            grep -Fx 'FULL_REGION_BLOCK_PASS' /tmp/rev07.log
             grep -Fx 'REV07 EDGE PASS 12 CONFIGURATIONS / 768 JOBS / ALL K AND ALTERNATING MODES' /tmp/rev07.log
           else
             test "$(grep -c '^PROFILE_ACCOUNTING=OK$' /tmp/rev07.log)" -eq 72

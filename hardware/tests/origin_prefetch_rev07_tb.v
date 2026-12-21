@@ -72,7 +72,7 @@ if(dut.mode_pending) begin
   if(dut.input_mode) prefetch_beats_a=prefetch_beats_a+1;
   else prefetch_beats_m=prefetch_beats_m+1;
  end
- if(cmd_valid&&!cmd_ready && (dut.input_mode?(dut.adaptive_allow==0):!dut.matrix_allow[dut.matrix.tail])) region_wait=region_wait+1;
+ if(cmd_valid&&!cmd_ready && (dut.input_mode?(dut.adaptive_allow==0):!dut.matrix_allow[dut.matrix.alloc_slot])) region_wait=region_wait+1;
 end
 if(data_valid&&data_ready) begin
  if(dut.input_mode && (dut.matrix_live[dut.swa[9:8]] || !dut.adaptive_live[dut.swa[9:8]])) $fatal(1,"unsafe adaptive write");
@@ -220,7 +220,7 @@ expected[q][32*(physical_dim*i+j)+:32]=expected[q][32*(physical_dim*i+j)+:32]+x*
 end
 cmd_valid=1;#1;while(!cmd_ready) begin @(negedge clk);#1;end
 if(desired) begin slot=cmd_tile;if(tilejob[slot]!=-1) $fatal(1,"slot busy");tilejob[slot]=q;slot_base=256*slot;end
-else begin fifo[tail]=q;tail=tail+1;slot_base=512*dut.matrix.tail;end
+else begin fifo[tail]=q;tail=tail+1;slot_base=512*dut.matrix.alloc_slot;end
 issued=issued+1;
 @(negedge clk);cmd_valid=0;
 for(w=0;w<2*physical_dim*lane_beats;w=w+1) begin
@@ -307,16 +307,37 @@ begin
  $display("PENDING_RESET_PASS");
 end
 endtask
+// Both matrix slots live: an early adaptive command must wait, never overwrite.
+task reset_full_regions;
+integer a,u;
+begin
+ reset=1;cmd_valid=0;data_valid=0;mode_valid=0;traffic=0;
+ repeat(2) @(negedge clk);held_valid=0;reset=0;
+ bandwidth=4;auto_enable=1;requested_mask=15;
+ for(a=0;a<2;a=a+1) begin
+  k_len=(a==0)?64:1;cmd_valid=1;#1;if(!cmd_ready) $fatal(1,"full-region matrix cmd");
+  @(negedge clk);cmd_valid=0;data_valid=1;data_in=64'h123456789ABCDEF0;
+  for(u=0;u<((a==0)?64:8);u=u+1) begin #1;if(!data_ready) $fatal(1,"full-region matrix load");@(negedge clk);end
+  data_valid=0;
+ end
+ mode_request=1;mode_valid=1;#1;if(!mode_ready||dut.matrix_live!==4'b1111) $fatal(1,"both matrix slots must be live");
+ @(negedge clk);mode_valid=0;k_len=1;cmd_valid=1;#1;
+ if(cmd_ready!==0||dut.adaptive_allow!==0||!dut.mode_pending) $fatal(1,"overlapping slot must be rejected");
+ @(negedge clk);cmd_valid=0;reset=1;repeat(2) @(negedge clk);#1;
+ if(!idle||dut.matrix_live!==0||dut.adaptive_live!==0||dut.mode_pending!==0) $fatal(1,"full-region reset");
+ $display("FULL_REGION_BLOCK_PASS");
+end
+endtask
 initial begin
 @(negedge clk);
 traffic=0;
 if(EDGE) begin
- reset_partial(0); reset_partial(1); if(PREFETCH_INPUT) reset_pending;
+ reset_partial(0); reset_partial(1); if(PREFETCH_INPUT) begin reset_pending;reset_full_regions;end
  // Descending K forces reuse of slots previously holding larger operands.
  arch=3;for(profile=4;profile<=6;profile=profile+1)
   for(bw=4;bw<=16;bw=bw*2) run_case;
  profile=6;traffic=3;for(bw=4;bw<=16;bw=bw*2) run_case;
- if(PREFETCH_INPUT&&(coverage_m==0||coverage_a==0||coverage_wait==0)) $fatal(1,"missing cross-mode or region-wait coverage");
+ if(PREFETCH_INPUT&&(coverage_m==0||coverage_a==0)) $fatal(1,"missing cross-mode coverage");
  $display("PREFETCH_COVERAGE MATRIX_BEATS=%0d ADAPTIVE_BEATS=%0d REGION_WAIT=%0d",coverage_m,coverage_a,coverage_wait);
  $display("REV07 EDGE PASS 12 CONFIGURATIONS / 768 JOBS / ALL K AND ALTERNATING MODES");$finish;
 end
