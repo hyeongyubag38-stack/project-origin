@@ -1,0 +1,45 @@
+name: ORIGIN REV06 packed input
+on:
+  push:
+    paths:
+      - 'hardware/rtl/origin_top_v1.v'
+      - 'hardware/rtl/origin_topology_v1.v'
+      - 'hardware/rtl/origin_adaptive_b34.v'
+      - 'hardware/rtl/origin_mac_v08.v'
+      - 'hardware/tests/origin_packed_rev06_tb.v'
+      - 'hardware/tests/check_rev06_profile.py'
+      - '.github/workflows/rev06-packed.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  profile:
+    name: ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: legacy, packed: 0, edge: 0}
+          - {label: packed, packed: 1, edge: 0}
+          - {label: packed-all-k, packed: 1, edge: 1}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Test exact results, alignment, phase accounting and byte counts
+        shell: bash
+        run: |
+          set -euo pipefail
+          iverilog -g2012 -s origin_packed_rev06_tb -P origin_packed_rev06_tb.PACKED_INPUT=${{ matrix.packed }} -P origin_packed_rev06_tb.EDGE=${{ matrix.edge }} -o /tmp/origin_rev06 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_topology_v1.v hardware/rtl/origin_top_v1.v hardware/tests/origin_packed_rev06_tb.v
+          vvp /tmp/origin_rev06 | tee /tmp/rev06.log
+          if [ "${{ matrix.edge }}" = 1 ]; then
+            test "$(grep -c '^PROFILE_ACCOUNTING=OK$' /tmp/rev06.log)" -eq 6
+            grep -Fx 'PARTIAL_RESET_PASS MODE=0' /tmp/rev06.log
+            grep -Fx 'PARTIAL_RESET_PASS MODE=1' /tmp/rev06.log
+            grep -Fx 'REV06 EDGE PASS 6 CONFIGURATIONS / 384 JOBS / ALL K 1..64 IN BOTH MODES' /tmp/rev06.log
+          else
+            test "$(grep -c '^PROFILE_ACCOUNTING=OK$' /tmp/rev06.log)" -eq 72
+            grep -Fx 'REV06 PROFILE PASS 72 CONFIGURATIONS / 1728 JOBS / EXACT MATRIX RESULTS PACKED=${{ matrix.packed }}' /tmp/rev06.log
+            python3 hardware/tests/check_rev06_profile.py /tmp/rev06.log ${{ matrix.packed }}
+          fi

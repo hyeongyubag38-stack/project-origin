@@ -1,4 +1,7 @@
-module origin_top_v1(
+// PACKED_INPUT=0 preserves the legacy fixed 64-byte lane transfer.
+// PACKED_INPUT=1 sends ceil(K/8) 64-bit beats per lane, A lanes then B lanes.
+// Physical memory lane pitch remains 64 bytes; bytes beyond K are never read.
+module origin_top_v1 #(parameter PACKED_INPUT=0)(
 input wire clk,reset,
 input wire mode_request,mode_valid,output wire mode_ready,output reg adaptive_mode,
 input wire cmd_valid,auto_enable,input wire [3:0] requested_mask,input wire [6:0] k_len,input wire [4:0] bandwidth,
@@ -38,8 +41,8 @@ if(adaptive_mode&&cmd_valid&&cmd_ready&&si) adaptive_bw<=bandwidth;
 end
 end
 wire [4:0] sbw=si?bandwidth:adaptive_bw;
-origin_matrix_ctrl_v1 matrix(clk,reset,cmd_valid&&allow_cmd&&!adaptive_mode,auto_enable,requested_mask,k_len,bandwidth,mc,data_valid&&!adaptive_mode,data_in,md,mv,result_ready[0]&&!adaptive_mode,mr,result_mask,reads,cycles,computing,mi,ml,mclr,men,ma,mb,mav,mbv,raw,maddr,rd,mw,mwa);
-origin_adaptive_ctrl_v1 scheduler(clk,reset,cmd_valid&&allow_cmd&&adaptive_mode&&bw_match,k_len,sc,sbw,cmd_tile,si,data_valid&&adaptive_mode,data_in,sd,sv,result_ready&{4{adaptive_mode}},sr,grant,auto_enable&&adaptive_mode,split_valid,owner,helper,split_ready,sclr,sen,sa,sb,sav,sbv,raw,saddr,rd,sw,swa);
+origin_matrix_ctrl_v1 #(.PACKED_INPUT(PACKED_INPUT)) matrix(clk,reset,cmd_valid&&allow_cmd&&!adaptive_mode,auto_enable,requested_mask,k_len,bandwidth,mc,data_valid&&!adaptive_mode,data_in,md,mv,result_ready[0]&&!adaptive_mode,mr,result_mask,reads,cycles,computing,mi,ml,mclr,men,ma,mb,mav,mbv,raw,maddr,rd,mw,mwa);
+origin_adaptive_ctrl_v1 #(.PACKED_INPUT(PACKED_INPUT)) scheduler(clk,reset,cmd_valid&&allow_cmd&&adaptive_mode&&bw_match,k_len,sc,sbw,cmd_tile,si,data_valid&&adaptive_mode,data_in,sd,sv,result_ready&{4{adaptive_mode}},sr,grant,auto_enable&&adaptive_mode,split_valid,owner,helper,split_ready,sclr,sen,sa,sb,sav,sbv,raw,saddr,rd,sw,swa);
 origin_adaptive_b34 core(clk,reset,adaptive_mode?4'b0:ml,adaptive_mode?sclr:mclr,adaptive_mode?sen:men,adaptive_mode?sa:ma,adaptive_mode?sb:mb,adaptive_mode?sav:mav,adaptive_mode?sbv:mbv,cv,ct,raw);
 genvar g;generate for(g=0;g<16;g=g+1) begin: read_ports
 assign rd[8*g+:8]=mem[addr[10*g+:10]];
@@ -48,7 +51,7 @@ integer w;always @(posedge clk) if(!reset&&(adaptive_mode?sw:mw))
 for(w=0;w<8;w=w+1) mem[(adaptive_mode?swa:mwa)+w]<=data_in[8*w+:8];
 endmodule
 
-module origin_matrix_ctrl_v1(
+module origin_matrix_ctrl_v1 #(parameter PACKED_INPUT=0)(
 input wire clk,reset,
 input wire cmd_valid,auto_mode,
 input wire [3:0] requested_mask,
@@ -77,6 +80,10 @@ reg [1:0] status[0:1]; // empty, loading, ready, computing
 reg mode[0:1];reg [3:0] masks[0:1];reg [6:0] ks[0:1];reg [4:0] bws[0:1];
 reg head,tail,loading;
 reg [5:0] word_index;
+// Track the physical beat address: [5:3] lane, [2:0] beat in lane.
+// ks[tail] is captured on command acceptance and stable during loading.
+wire [3:0] load_beats=({1'b0,ks[tail]}+8'd7)>>3;
+wire lane_end=({1'b0,word_index[2:0]}+4'd1)==load_beats;
 reg [2:0] state;
 reg [6:0] t;
 reg [15:0] staged;
@@ -136,7 +143,11 @@ if(result_valid&&result_ready) result_valid<=0;
 if(cmd_valid&&cmd_ready) begin status[tail]<=1;mode[tail]<=auto_mode;masks[tail]<=requested_mask;ks[tail]<=k_len;bws[tail]<=bandwidth;loading<=1;word_index<=0;end
 if(data_valid&&data_ready) begin
 
-if(word_index==63) begin status[tail]<=2;tail<=!tail;loading<=0;end else word_index<=word_index+1;
+if(PACKED_INPUT ? (lane_end && word_index[5:3]==3'd7) : (word_index==63)) begin
+ status[tail]<=2;tail<=!tail;loading<=0;
+end else if(PACKED_INPUT && lane_end) begin
+ word_index<={word_index[5:3]+3'd1,3'b000};
+end else word_index<=word_index+1;
 end
 case(state)
 0: if(launch) begin status[head]<=3;state<=1;reads<=0;cycles<=0;end
@@ -153,7 +164,7 @@ end
 end
 endmodule
 
-module origin_adaptive_ctrl_v1(
+module origin_adaptive_ctrl_v1 #(parameter PACKED_INPUT=0)(
 input wire clk,reset,
 input wire cmd_valid,input wire [6:0] k_len,output wire cmd_ready,
 input wire [4:0] bandwidth,output reg [1:0] cmd_tile,
@@ -216,6 +227,9 @@ end
 reg loading;
 reg [1:0] lb,rr;
 reg [4:0] offset;
+// [4:3] lane, [2:0] beat in lane; loading owner K is latched in ks[lb].
+wire [3:0] load_beats=({1'b0,ks[lb]}+8'd7)>>3;
+wire lane_end=({1'b0,offset[2:0]}+4'd1)==load_beats;
 reg [63:0] a,b;
 reg [7:0] av,bv;
 reg [3:0] clr;
@@ -264,8 +278,11 @@ loading<=1;lb<=cmd_tile;offset<=0;state[cmd_tile]<=1;auto_job[cmd_tile]<=auto_en
 end
 if(data_valid && data_ready) begin
 
-if(offset==31) begin loading<=0;state[lb]<=2;end
-else offset<=offset+1;
+if(PACKED_INPUT ? (lane_end && offset[4:3]==2'd3) : (offset==31)) begin
+ loading<=0;state[lb]<=2;
+end else if(PACKED_INPUT && lane_end) begin
+ offset<={offset[4:3]+2'd1,3'b000};
+end else offset<=offset+1;
 end
 for(j=0;j<4;j=j+1) begin
 if(state[j]==2) begin state[j]<=3;t[j]<=0;end
