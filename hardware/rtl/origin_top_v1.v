@@ -1,7 +1,10 @@
 // PACKED_INPUT=0 preserves the legacy fixed 64-byte lane transfer.
 // PACKED_INPUT=1 sends ceil(K/8) 64-bit beats per lane, A lanes then B lanes.
 // Physical memory lane pitch remains 64 bytes; bytes beyond K are never read.
-module origin_top_v1 #(parameter PACKED_INPUT=0)(
+// PREFETCH_INPUT=1: mode handshake selects the ingress mode; adaptive_mode
+// still identifies the active compute/result mode. A single pending transition
+// can stage operands in unoccupied regions of the SAME 1KiB memory.
+module origin_top_v1 #(parameter PACKED_INPUT=0, parameter PREFETCH_INPUT=0)(
 input wire clk,reset,
 input wire mode_request,mode_valid,output wire mode_ready,output reg adaptive_mode,
 input wire cmd_valid,auto_enable,input wire [3:0] requested_mask,input wire [6:0] k_len,input wire [4:0] bandwidth,
@@ -11,6 +14,16 @@ output wire [3:0] result_valid,input wire [3:0] result_ready,output wire [511:0]
 output wire idle,output wire split_fire);
 reg [7:0] mem[0:1023];
 reg [4:0] adaptive_bw;
+reg ingress_mode;
+wire input_mode=PREFETCH_INPUT ? ingress_mode : adaptive_mode;
+wire mode_pending=input_mode!=adaptive_mode;
+wire matrix_loading,adaptive_loading;
+wire [3:0] matrix_live,adaptive_live;
+// Each bit is a 256-byte physical region. Matrix slots occupy two regions.
+wire [1:0] matrix_allow=PREFETCH_INPUT ? {!(|adaptive_live[3:2]),!(|adaptive_live[1:0])} : 2'b11;
+wire [3:0] adaptive_allow=PREFETCH_INPUT ? ~matrix_live : 4'b1111;
+wire matrix_run=!PREFETCH_INPUT || !adaptive_mode;
+wire adaptive_run=!PREFETCH_INPUT || adaptive_mode;
 wire mi,si,mc,sc,md,sd,mv;
 wire [3:0] sv,ml,mclr,men,sclr,sen,grant;
 wire [63:0] ma,mb,sa,sb;
@@ -24,31 +37,35 @@ wire [3:0] result_mask;wire [31:0] reads,cycles;
 wire computing,split_valid,split_ready,cv,ct;
 wire [1:0] owner,helper;
 assign idle=mi&&si;
-assign mode_ready=idle&&!reset;
+wire active_idle=adaptive_mode?si:mi;
+assign mode_ready=!reset&&(PREFETCH_INPUT ? (!mode_pending && !(input_mode?adaptive_loading:matrix_loading)) : idle);
 wire allow_cmd=!reset&&!mode_valid;
 wire bw_ok=bandwidth==4||bandwidth==8||bandwidth==16;
 wire bw_match=bw_ok&&(si||bandwidth==adaptive_bw);
-assign cmd_ready=allow_cmd&&(adaptive_mode?(sc&&bw_match):mc);
-assign data_ready=adaptive_mode?sd:md;
+assign cmd_ready=allow_cmd&&(input_mode?(sc&&bw_match):mc);
+assign data_ready=input_mode?sd:md;
 assign result_valid=adaptive_mode?sv:{3'b0,mv};
 assign result=adaptive_mode?sr:mr;
 assign split_fire=adaptive_mode&&split_valid&&split_ready;
 always @(posedge clk) begin
-if(reset) begin adaptive_mode<=0;adaptive_bw<=8;end
+if(reset) begin adaptive_mode<=0;ingress_mode<=0;adaptive_bw<=8;end
 else begin
-if(mode_valid&&mode_ready) adaptive_mode<=mode_request;
-if(adaptive_mode&&cmd_valid&&cmd_ready&&si) adaptive_bw<=bandwidth;
+if(mode_valid&&mode_ready) begin
+ ingress_mode<=mode_request;
+ if(!PREFETCH_INPUT || active_idle) adaptive_mode<=mode_request;
+end else if(PREFETCH_INPUT && mode_pending && active_idle) adaptive_mode<=input_mode;
+if(input_mode&&cmd_valid&&cmd_ready&&si) adaptive_bw<=bandwidth;
 end
 end
 wire [4:0] sbw=si?bandwidth:adaptive_bw;
-origin_matrix_ctrl_v1 #(.PACKED_INPUT(PACKED_INPUT)) matrix(clk,reset,cmd_valid&&allow_cmd&&!adaptive_mode,auto_enable,requested_mask,k_len,bandwidth,mc,data_valid&&!adaptive_mode,data_in,md,mv,result_ready[0]&&!adaptive_mode,mr,result_mask,reads,cycles,computing,mi,ml,mclr,men,ma,mb,mav,mbv,raw,maddr,rd,mw,mwa);
-origin_adaptive_ctrl_v1 #(.PACKED_INPUT(PACKED_INPUT)) scheduler(clk,reset,cmd_valid&&allow_cmd&&adaptive_mode&&bw_match,k_len,sc,sbw,cmd_tile,si,data_valid&&adaptive_mode,data_in,sd,sv,result_ready&{4{adaptive_mode}},sr,grant,auto_enable&&adaptive_mode,split_valid,owner,helper,split_ready,sclr,sen,sa,sb,sav,sbv,raw,saddr,rd,sw,swa);
+origin_matrix_ctrl_v1 #(.PACKED_INPUT(PACKED_INPUT)) matrix(clk,reset,cmd_valid&&allow_cmd&&!input_mode,auto_enable,requested_mask,k_len,bandwidth,mc,data_valid&&!input_mode,data_in,md,mv,result_ready[0]&&!adaptive_mode,mr,result_mask,reads,cycles,computing,mi,ml,mclr,men,ma,mb,mav,mbv,raw,maddr,rd,mw,mwa,matrix_run,matrix_allow,matrix_live,matrix_loading);
+origin_adaptive_ctrl_v1 #(.PACKED_INPUT(PACKED_INPUT)) scheduler(clk,reset,cmd_valid&&allow_cmd&&input_mode&&bw_match,k_len,sc,sbw,cmd_tile,si,data_valid&&input_mode,data_in,sd,sv,result_ready&{4{adaptive_mode}},sr,grant,auto_enable&&input_mode,split_valid,owner,helper,split_ready,sclr,sen,sa,sb,sav,sbv,raw,saddr,rd,sw,swa,adaptive_run,adaptive_allow,adaptive_live,adaptive_loading);
 origin_adaptive_b34 core(clk,reset,adaptive_mode?4'b0:ml,adaptive_mode?sclr:mclr,adaptive_mode?sen:men,adaptive_mode?sa:ma,adaptive_mode?sb:mb,adaptive_mode?sav:mav,adaptive_mode?sbv:mbv,cv,ct,raw);
 genvar g;generate for(g=0;g<16;g=g+1) begin: read_ports
 assign rd[8*g+:8]=mem[addr[10*g+:10]];
 end endgenerate
-integer w;always @(posedge clk) if(!reset&&(adaptive_mode?sw:mw))
-for(w=0;w<8;w=w+1) mem[(adaptive_mode?swa:mwa)+w]<=data_in[8*w+:8];
+integer w;always @(posedge clk) if(!reset&&(input_mode?sw:mw))
+for(w=0;w<8;w=w+1) mem[(input_mode?swa:mwa)+w]<=data_in[8*w+:8];
 endmodule
 
 module origin_matrix_ctrl_v1 #(parameter PACKED_INPUT=0)(
@@ -72,11 +89,15 @@ output wire [63:0] core_a,core_b,
 output wire [7:0] core_av,core_bv,
 input wire [511:0] raw,
 output wire [159:0] rd_addr,input wire [127:0] rd_data,
-output wire wr_en,output wire [9:0] wr_addr);
+output wire wr_en,output wire [9:0] wr_addr,
+input wire run_enable,input wire [1:0] load_allow,
+output wire [3:0] live_mask,output wire load_busy);
 assign idle=!loading && status[0]==0 && status[1]==0 && state==0 && !result_valid;
 assign wr_en=data_valid&&data_ready;
 assign wr_addr=512*tail+8*word_index;
 reg [1:0] status[0:1]; // empty, loading, ready, computing
+assign live_mask={{2{status[1]!=0}},{2{status[0]!=0}}};
+assign load_busy=loading;
 reg mode[0:1];reg [3:0] masks[0:1];reg [6:0] ks[0:1];reg [4:0] bws[0:1];
 reg head,tail,loading;
 reg [5:0] word_index;
@@ -92,9 +113,9 @@ reg [31:0] reads,cycles;
 wire [3:0] links;
 wire ready,changed,invalid,cv,ct;
 
-wire launch=state==0 && status[head]==2 && !result_valid;
+wire launch=run_enable && state==0 && status[head]==2 && !result_valid;
 assign computing=state!=0;
-assign cmd_ready=!reset&&!loading&&status[tail]==0&&k_len>=1&&k_len<=64&&(bandwidth==4||bandwidth==8||bandwidth==16)&&(auto_mode||requested_mask==0||requested_mask==1||requested_mask==2||requested_mask==3||requested_mask==4||requested_mask==8||requested_mask==12||requested_mask==15);
+assign cmd_ready=!reset&&!loading&&load_allow[tail]&&status[tail]==0&&k_len>=1&&k_len<=64&&(bandwidth==4||bandwidth==8||bandwidth==16)&&(auto_mode||requested_mask==0||requested_mask==1||requested_mask==2||requested_mask==3||requested_mask==4||requested_mask==8||requested_mask==12||requested_mask==15);
 assign data_ready=loading&&!reset;
 origin_topology_v1 selector(clk,reset,launch,mode[head],masks[head],ks[head],bws[head],{4{computing}},ready,links,changed,invalid);
 reg [15:0] need,take;
@@ -179,7 +200,9 @@ output wire [63:0] core_a,core_b,
 output wire [7:0] core_av,core_bv,
 input wire [511:0] raw,
 output reg [159:0] rd_addr,input wire [127:0] rd_data,
-output wire wr_en,output wire [9:0] wr_addr);
+output wire wr_en,output wire [9:0] wr_addr,
+input wire run_enable,input wire [3:0] load_allow,
+output wire [3:0] live_mask,output wire load_busy);
 assign wr_en=data_valid&&data_ready;
 assign wr_addr=256*lb+8*offset;
 reg free_found;
@@ -189,7 +212,7 @@ wire bw_valid=bandwidth==4||bandwidth==8||bandwidth==16;
 assign idle=!loading && state[0]==0 && state[1]==0 && state[2]==0 && state[3]==0;
 always_comb begin
 cmd_tile=0;free_found=0;
-for(f=0;f<4;f=f+1) if(!free_found&&state[f]==0) begin cmd_tile=f;free_found=1;end
+for(f=0;f<4;f=f+1) if(!free_found&&state[f]==0&&load_allow[f]) begin cmd_tile=f;free_found=1;end
 end
 reg [2:0] state[0:3]; // empty, loading, clear, compute, result
 reg [6:0] ks[0:3],t[0:3];
@@ -199,14 +222,14 @@ reg paired[0:3],is_helper[0:3];
 reg [3:0] auto_job;
 reg [6:0] base[0:3];
 wire adjacent=(owner^helper)==1 || (owner^helper)==2;
-assign split_ready=!reset && auto_job[owner] && adjacent && state[owner]==3 && !paired[owner] && !is_helper[owner] && state[helper]==0 && t[owner]+2<ks[owner] && !(cmd_valid && cmd_ready && cmd_tile==helper);
+assign split_ready=!reset && run_enable && auto_job[owner] && adjacent && state[owner]==3 && !paired[owner] && !is_helper[owner] && state[helper]==0 && t[owner]+2<ks[owner] && !(cmd_valid && cmd_ready && cmd_tile==helper);
 wire split_fire=split_valid && split_ready;
 wire [6:0] cut=t[owner]+1+(ks[owner]-t[owner]-1)/2;
 integer ao,ah,active_count,remaining,boundary,old_time,new_time,left_time,right_time,best_gain;
 always @* begin
 split_valid=0;owner=0;helper=0;active_count=0;remaining=0;boundary=0;old_time=0;new_time=0;left_time=0;right_time=0;best_gain=0;ah=0;
 for(ao=0;ao<4;ao=ao+1) if(state[ao]==2 || state[ao]==3) active_count=active_count+1;
-if(!reset && bw_valid && !cmd_valid && !loading && active_count<grant_limit) begin
+if(!reset && run_enable && bw_valid && !cmd_valid && !loading && active_count<grant_limit) begin
 for(ao=0;ao<4;ao=ao+1) begin
 if(auto_job[ao] && state[ao]==3 && !paired[ao] && !is_helper[ao] && t[ao]+2<ks[ao]) begin
 remaining=ks[ao]-t[ao];
@@ -225,6 +248,13 @@ end
 end
 end
 reg loading;
+assign load_busy=loading;
+// Helpers read their owner's memory, never write/use their own slot.
+// The owner stays live until its final joined result is accepted.
+genvar live_i;
+generate for(live_i=0;live_i<4;live_i=live_i+1) begin: live_regions
+ assign live_mask[live_i]=state[live_i]!=0 && !is_helper[live_i];
+end endgenerate
 reg [1:0] lb,rr;
 reg [4:0] offset;
 // [4:3] lane, [2:0] beat in lane; loading owner K is latched in ks[lb].
@@ -242,10 +272,10 @@ always @* begin
 rd_addr=0;grant=0;clr=0;a=0;b=0;av=0;bv=0;count=0;g=0;p=0;ai=0;bi=0;i=0;
 for(s=0;s<4;s=s+1) begin
 g=(rr+s)%4;
-if(bw_valid && state[g]==3 && count<grant_limit) begin grant[g]=1;count=count+1;end
+if(run_enable && bw_valid && state[g]==3 && count<grant_limit) begin grant[g]=1;count=count+1;end
 end
 for(n=0;n<4;n=n+1) begin
-if(state[n]==2) clr[n]=1;
+if(run_enable && state[n]==2) clr[n]=1;
 if(grant[n]) for(i=0;i<2;i=i+1) begin
 p=$signed({1'b0,t[n]})-i;
 ai=2*(2*(n/2)+i)+n%2;
@@ -285,7 +315,7 @@ end else if(PACKED_INPUT && lane_end) begin
 end else offset<=offset+1;
 end
 for(j=0;j<4;j=j+1) begin
-if(state[j]==2) begin state[j]<=3;t[j]<=0;end
+if(run_enable && state[j]==2) begin state[j]<=3;t[j]<=0;end
 if(grant[j]) begin
 if(t[j]==ks[j]+1) state[j]<=4;
 else t[j]<=t[j]+1;

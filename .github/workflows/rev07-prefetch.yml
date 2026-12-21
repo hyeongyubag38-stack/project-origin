@@ -1,0 +1,46 @@
+name: ORIGIN REV07 cross-mode input prefetch
+on:
+  push:
+    paths:
+      - 'hardware/rtl/origin_top_v1.v'
+      - 'hardware/rtl/origin_topology_v1.v'
+      - 'hardware/rtl/origin_adaptive_b34.v'
+      - 'hardware/rtl/origin_mac_v08.v'
+      - 'hardware/tests/origin_prefetch_rev07_tb.v'
+      - 'hardware/tests/check_rev07_profile.py'
+      - '.github/workflows/rev07-prefetch.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  profile:
+    name: ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: packed-baseline, prefetch: 0, edge: 0}
+          - {label: prefetch, prefetch: 1, edge: 0}
+          - {label: prefetch-edge, prefetch: 1, edge: 1}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Exact result, ownership and prefetch profiling
+        shell: bash
+        run: |
+          set -euo pipefail
+          iverilog -g2012 -s origin_prefetch_rev07_tb -P origin_prefetch_rev07_tb.PREFETCH_INPUT=${{ matrix.prefetch }} -P origin_prefetch_rev07_tb.EDGE=${{ matrix.edge }} -o /tmp/origin_rev07 hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_topology_v1.v hardware/rtl/origin_top_v1.v hardware/tests/origin_prefetch_rev07_tb.v
+          vvp /tmp/origin_rev07 | tee /tmp/rev07.log
+          if [ "${{ matrix.edge }}" = 1 ]; then
+            test "$(grep -c '^PROFILE_ACCOUNTING=OK$' /tmp/rev07.log)" -eq 12
+            grep -Fx 'PARTIAL_RESET_PASS MODE=0' /tmp/rev07.log
+            grep -Fx 'PARTIAL_RESET_PASS MODE=1' /tmp/rev07.log
+            grep -Fx 'PENDING_RESET_PASS' /tmp/rev07.log
+            grep -Fx 'REV07 EDGE PASS 12 CONFIGURATIONS / 768 JOBS / ALL K AND ALTERNATING MODES' /tmp/rev07.log
+          else
+            test "$(grep -c '^PROFILE_ACCOUNTING=OK$' /tmp/rev07.log)" -eq 72
+            grep -Fx 'REV07 PROFILE PASS 72 CONFIGURATIONS / 1728 JOBS / EXACT MATRIX RESULTS PREFETCH=${{ matrix.prefetch }}' /tmp/rev07.log
+            python3 hardware/tests/check_rev07_profile.py /tmp/rev07.log ${{ matrix.prefetch }}
+          fi
