@@ -1,0 +1,17 @@
+name: ORIGIN ESP32 v0.8 host smoke
+on:
+  push:
+    paths:
+      - 'experiments/esp32/origin_esp32_v08/**'
+      - '.github/workflows/esp32-v08-host.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run host mocked firmware and reference cache checks
+        run: bash experiments/esp32/origin_esp32_v08/run_host_smoke.sh
