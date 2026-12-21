@@ -1,0 +1,28 @@
+name: ORIGIN REV05 RTL performance profiler
+on:
+  push:
+    paths:
+      - 'hardware/tests/origin_profile_rev05_tb.v'
+      - 'hardware/rtl/origin_top_v1.v'
+      - 'hardware/rtl/origin_topology_v1.v'
+      - 'hardware/rtl/origin_adaptive_b34.v'
+      - 'hardware/rtl/origin_mac_v08.v'
+      - '.github/workflows/rev05-profile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Run exact result and phase-accounting profiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          iverilog -g2012 -s origin_profile_rev05_tb -o /tmp/origin_profile hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_topology_v1.v hardware/rtl/origin_top_v1.v hardware/tests/origin_profile_rev05_tb.v
+          vvp /tmp/origin_profile | tee /tmp/rev05_profile.log
+          test "$(grep -c '^PROFILE_ACCOUNTING=OK$' /tmp/rev05_profile.log)" -eq 72
+          grep -Fx 'REV05 PROFILE PASS 72 CONFIGURATIONS / 1728 JOBS / EXACT MATRIX RESULTS' /tmp/rev05_profile.log
