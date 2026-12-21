@@ -43,7 +43,6 @@ struct FixtureBank {
   size_t bytes=0;
 };
 static const char *refName(RefMode ref);
-static const char *refName(RefMode ref) { return ref==CACHED?"CACHE":ref==REPLAY?"STRICT":"FRESH"; }
 struct Sample { uint32_t runs, us, errors; };
 struct Profile {
   uint64_t inputUs, referenceUs, cacheUs, poisonUs, policyUs, dispatchUs, localUs,
@@ -82,6 +81,10 @@ static bool validResult(const Result &r);
 static void report(int n,const Result &r,bool pass);
 static void showResults(const Result (&r)[SIZE_COUNT],bool pass);
 static void reportSample(const char *name,const Sample &s,uint32_t macs,bool pass);
+
+// Keep all custom types/prototypes above the first function definition:
+// Arduino IDE inserts synthesized prototypes at that boundary.
+static const char *refName(RefMode ref) { return ref==CACHED?"CACHE":ref==REPLAY?"STRICT":"FRESH"; }
 
 static void initOled() {
   if (!Wire.begin(21,22,100000)) return;
