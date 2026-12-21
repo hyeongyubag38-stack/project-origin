@@ -319,3 +319,13 @@ void loop() {
 
 ### ESP32 v0.8 Arduino IDE prototype ordering correction (2026-12-21)
 - User physical compilation reported 'Sample' and 'Profile' have not been declared at trial. Identified early refName definition before Sample/Profile/Result declarations, potentially causing Arduino sketch-generated prototypes to appear before custom types. Move refName definition after all custom types and explicit prototypes; no arithmetic, cache, timing or protocol change. Re-ran local g++ host/UBSan mock all 27 PASS. Arduino-specific compilation still needs user retry; no claim of physical compile success.
+
+### ESP32 v0.8 physical validation (2026-12-21, OLED video)
+- User compilation succeeded: flash 319,844 bytes (24%); global RAM 34,092 bytes (10%). Initial no-upload-port error subsequently resolved as demonstrated by running v0.8 OLED.
+- Video KakaoTalk_261221_222123.mp4 (OLED readings; raw serial not supplied): short adaptive test PASS E:0, 1C/2C/AUTO 122/69/68 ms, AUTO 2C sizes 7/9 at ~1.5s.
+- All six streaming modes displayed PASS E:0 TIME:30/30s. OLED rates below are truncated kMAC/s, W=stream wall rate excluding separate preparation, K=kernel measured rate (not core utilization):
+  - 1C STRICT W=1314 K=5690 (~8s); 1C CACHE W=3943 K=5695 (~11.5s), W ratio 3.001x.
+  - 2C STRICT W=1477 K=10240 (~5s); 2C CACHE W=5913 K=10204 (~6.5s), W ratio 4.003x.
+  - AUTO STRICT W=1477 K=10303 (~13s); AUTO CACHE W=5911 K=10164 (~16s), W ratio 4.002x.
+- 2C measured kernel-time share (W/K) ~14.4% -> ~58.0% (rounded display values). Strict -> cached reference-check workload acceleration, not a 4x compute-kernel, inference, or novel-input production acceleration. Cache setup cost is excluded from W; full serial TOTAL_MAC_PER_SEC, heap, prep duration, accounting and phase breakdown pending. No overclock or RTL speedup inferred from video.
+- Next: capture serial output for commands 2 and 5 including STREAM_END, PROFILE, TOTAL_MAC_PER_SEC, CACHE_PREP_US, HEAP_AFTER_FREE; repeat runs. Evaluate remaining input generation, guard/check, dispatch/join, display and yield overhead, then design fresh-input benchmark or overlap input preparation without reducing correctness coverage.
