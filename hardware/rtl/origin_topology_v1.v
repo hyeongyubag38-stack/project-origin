@@ -11,32 +11,28 @@ output reg changed,error);
 function valid_mask(input [3:0] m);
 begin valid_mask=(m==0||m==1||m==2||m==3||m==4||m==8||m==12||m==15);end
 endfunction
-// Automatic policy for a single 4x4 output; manual mode supports all partitions.
-integer c,step,lane,rows,cols,demand,cost,best,bytes_per_step;
+// REV04: exact compressed decision table for the original 4x4 cost policy.
+// Domain: K=1..64, BW=1..16; all invalid auto inputs rejected below.
+// Derived by enumerating the three original candidate costs (15,3,0)
+// in that order, updating only on strictly smaller cost (ties preserved).
+// This is deliberately specific to the existing 4x4 topology. Recompute
+// and exhaustively check the table before changing geometry/cost semantics.
 reg [3:0] auto_selected;
 wire [3:0] selected = auto_mode ? auto_selected : requested_mask;
 always_comb begin
-auto_selected=15;
-c=0;step=0;lane=0;
-best=100000;cost=0;rows=0;cols=0;demand=0;bytes_per_step=0;
-if(auto_mode && bandwidth!=0) begin
-for(c=0;c<3;c=c+1) begin
-rows=(c==0)?4:2;cols=(c==2)?2:4;
-cost=1;
-for(step=0;step<70;step=step+1) begin
-if(step<k_len+rows+cols-2) begin
-demand=0;
-for(lane=0;lane<4;lane=lane+1) begin
-if(lane<rows && step>=lane && step-lane<k_len) demand=demand+1;
-if(lane<cols && step>=lane && step-lane<k_len) demand=demand+1;
-end
-bytes_per_step=demand*(1<<c);
-cost=cost+((bytes_per_step==0)?1:((bytes_per_step+bandwidth-1)/bandwidth));
-end
-end
-if(cost<best) begin best=cost;auto_selected=(c==0)?15:((c==1)?3:0);end
-end
-end
+  auto_selected=4'd15;
+  if(auto_mode && k_len>=7'd1 && k_len<=7'd64) begin
+    case(bandwidth)
+      5'd4: auto_selected=(k_len==7'd1)?4'd3:4'd15;
+      5'd5: auto_selected=(k_len==7'd1||k_len==7'd3)?4'd3:4'd15;
+      5'd6,5'd7: auto_selected=(k_len<=7'd2)?4'd3:4'd15;
+      5'd8,5'd9: auto_selected=(k_len<=7'd4)?4'd0:4'd15;
+      5'd10,5'd11: auto_selected=(k_len<=7'd2)?4'd0:((k_len<=7'd4)?4'd3:4'd15);
+      5'd12,5'd13,5'd14,5'd15: auto_selected=(k_len<=7'd2)?4'd0:4'd3;
+      5'd16: auto_selected=4'd0;
+      default: auto_selected=4'd15;
+    endcase
+  end
 end
 assign request_ready=(tile_busy==0)&&!reset;
 always @(posedge clk) begin

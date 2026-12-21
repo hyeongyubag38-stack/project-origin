@@ -1,0 +1,45 @@
+name: ORIGIN REV04 topology selector
+on:
+  push:
+    paths:
+      - 'hardware/rtl/origin_topology_v1.v'
+      - 'hardware/tests/origin_topology_v1_tb.v'
+      - '.github/workflows/rev04-topology.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  topology:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y iverilog yosys
+      - name: Check all legal and illegal command encodings
+        run: |
+          iverilog -g2012 -s origin_topology_v1_tb -o /tmp/origin_topology hardware/rtl/origin_topology_v1.v hardware/tests/origin_topology_v1_tb.v
+          vvp /tmp/origin_topology
+      - name: Compare pre-mapping operators to REV03
+        run: |
+          git show 666188542f04770add4f9874acfc0bfa969fe813:hardware/rtl/origin_topology_v1.v > /tmp/origin_topology_rev03.v
+          yosys -Q -T -p 'read_verilog -sv /tmp/origin_topology_rev03.v; hierarchy -top origin_topology_v1; proc; opt_clean; stat; write_json /tmp/rev03.json'
+          yosys -Q -T -p 'read_verilog -sv hardware/rtl/origin_topology_v1.v; hierarchy -top origin_topology_v1; proc; opt_clean; stat; write_json /tmp/rev04.json'
+          python3 - <<'PY'
+          import json
+          from collections import Counter
+          def ops(path):
+              with open(path) as f:
+                  cells=json.load(f)["modules"]["origin_topology_v1"]["cells"]
+              return Counter(cell["type"] for cell in cells.values())
+          before,after=ops("/tmp/rev03.json"),ops("/tmp/rev04.json")
+          divs=lambda x: sum(x[t] for t in ("$div","$divfloor","$mod","$modfloor"))
+          print("REV03 pre-mapping cells:",sum(before.values()),"divide/mod:",divs(before))
+          print("REV04 pre-mapping cells:",sum(after.values()),"divide/mod:",divs(after))
+          assert divs(before)>0, "baseline divider not detected"
+          assert divs(after)==0, "REV04 divider remains"
+          print("REV04 DIVISION REMOVAL PASS")
+          PY
+      - name: Map optimized topology selector to XC7
+        run: yosys -Q -T -p 'read_verilog -sv hardware/rtl/origin_topology_v1.v; synth_xilinx -family xc7 -top origin_topology_v1; stat'
