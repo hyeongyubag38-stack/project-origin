@@ -7,7 +7,10 @@ on:
       - 'hardware/rtl/origin_adaptive_b34.v'
       - 'hardware/rtl/origin_mac_v08.v'
       - 'hardware/tests/origin_prefetch_rev07_tb.v'
+      - 'hardware/tests/origin_mode_contract_tb.v'
       - 'hardware/tests/check_rev07_profile.py'
+      - 'hardware/tests/test_rev07_guard.py'
+      - 'docs/benchmarks/rev06_packed_profile.csv'
       - '.github/workflows/rev07-prefetch.yml'
   workflow_dispatch:
 permissions:
@@ -44,4 +47,15 @@ jobs:
             test "$(grep -c '^PROFILE_ACCOUNTING=OK$' /tmp/rev07.log)" -eq 72
             grep -Fx 'REV07 PROFILE PASS 72 CONFIGURATIONS / 1728 JOBS / EXACT MATRIX RESULTS PREFETCH=${{ matrix.prefetch }}' /tmp/rev07.log
             python3 hardware/tests/check_rev07_profile.py /tmp/rev07.log ${{ matrix.prefetch }}
+            if [ "${{ matrix.prefetch }}" = 1 ]; then
+              python3 hardware/tests/test_rev07_guard.py /tmp/rev07.log
+            fi
           fi
+
+      - name: Pin-level pending-mode protocol
+        if: matrix.prefetch == 1 && matrix.edge == 0
+        run: |
+          set -euo pipefail
+          iverilog -g2012 -s origin_mode_contract_tb -o /tmp/mode hardware/rtl/origin_mac_v08.v hardware/rtl/origin_adaptive_b34.v hardware/rtl/origin_topology_v1.v hardware/rtl/origin_top_v1.v hardware/tests/origin_mode_contract_tb.v
+          vvp /tmp/mode | tee /tmp/mode.log
+          grep -F 'REV07 MODE CONTRACT PASS' /tmp/mode.log

@@ -7,6 +7,9 @@
 ## REV07 외부 피드백 후 우선순위 제안 (2026-12-22)
 [상세 분석](REV07_EXTERNAL_REVIEW_2026-12-22.md), [문제 대장](PROBLEM_REGISTER.md). P1 F01 계획은 유지하되, 검증 기준의 허점이 재현되어 P0 보강(REV07 performance guard, HCA feed guard, pending-mode contract, ESP fixture coverage 및 status)부터 처리할 것을 추천. P6에서는 16-bank 후보의 address/latency/area 및 full top 통합 검증 중요도가 높아짐. 외부 mapping은 XC7 합성치이며 FPGA/P&R/Fmax/전력은 미확인. F01 첫 shape 7×13×5와 INT64 참조 비교를 유지. 세부 구현 순서는 사용자 확인 후 결정.
 
+## REV08 구현 1차 진행 상태
+[구현/검증 기록](REV08_VALIDATION.md). P0 checker 수정 및 stored-log 검증 완료; HCA/mode directed CI, ESP32 v0.9 실제 Arduino 검증 대기(호스트 31 PASS). P6 메모리 후보는 별도 경로로 먼저 작성, Python bijection PASS, RTL/synthesis 대기. CI 결과에 따라 수정 후 F01 independent fusion benchmark 진행. 전체 65 문제/위험을 해결한 것은 아님.
+
 ## 1. 목표 및 원칙
 - 자체 AI 모델/소형 LLM과 독자적 adaptive tile AI accelerator를 공동 설계한다. 단기적으로 실제 유용한 신경망의 정확한 추론, 장기적으로 학습과 모델-하드웨어 통합을 목표로 한다. 범용 GPU 대체 또는 독자 ASIC 완성은 현재 달성 상태가 아니다.
 - 기존 INT8/INT32 MAC, adaptive split/queue/bank 연구, cross-mode prefetch와 ESP32 1C/2C/AUTO를 보존한다. 기존 모듈들이 모두 하나의 top에 연결된 것으로 가정하지 않는다. 변경을 분리하고 legacy 경로와 비교한다.

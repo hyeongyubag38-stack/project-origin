@@ -9,6 +9,7 @@ on:
       - 'hardware/rtl/origin_multi_index_v053d2.v'
       - 'hardware/rtl/origin_hybrid_v053d3.v'
       - 'hardware/tests/origin_hca_matrix_tb.v'
+      - 'hardware/tests/origin_hca_feed_guard_tb.v'
       - '.github/workflows/hca-matrix.yml'
 permissions:
   contents: read
@@ -22,3 +23,19 @@ jobs:
       - run: |
           iverilog -g2012 -s origin_hca_matrix_tb -o /tmp/m hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hca_tagged_opt.v hardware/rtl/origin_hca_matrix.v hardware/tests/origin_hca_matrix_tb.v
           vvp /tmp/m
+
+      - name: HCA feed performance, stability and negative control
+        shell: bash
+        run: |
+          set -euo pipefail
+          common=(hardware/rtl/origin_multi_queue_v053d5.v hardware/rtl/origin_multi_index_v053d2.v hardware/rtl/origin_hybrid_v053d3.v hardware/rtl/origin_scheduler_v053d6.v hardware/rtl/origin_hca_tagged_opt.v)
+          iverilog -g2012 -s origin_hca_feed_guard_tb -o /tmp/feed "${common[@]}" hardware/rtl/origin_hca_matrix.v hardware/tests/origin_hca_feed_guard_tb.v
+          vvp /tmp/feed | tee /tmp/feed.log
+          grep -F 'HCA FEED GUARD PASS' /tmp/feed.log
+          python3 -c 'from pathlib import Path; s=Path("hardware/rtl/origin_hca_matrix.v").read_text(); old="if((pending & ~accept)!=0)"; assert s.count(old)==1; Path("/tmp/feed_mutant.v").write_text(s.replace(old,"if(pending!=0)"))'
+          iverilog -g2012 -s origin_hca_feed_guard_tb -o /tmp/feed_mutant "${common[@]}" /tmp/feed_mutant.v hardware/tests/origin_hca_feed_guard_tb.v
+          if vvp /tmp/feed_mutant > /tmp/feed_mutant.log 2>&1; then
+            cat /tmp/feed_mutant.log; echo 'Mutant incorrectly passed'; exit 1
+          fi
+          cat /tmp/feed_mutant.log
+          grep -F 'HCA feed setup regression' /tmp/feed_mutant.log

@@ -1,5 +1,7 @@
 # ORIGIN — 개발 상태 및 새 채팅 인수인계
 
+> **REV08 구현 1차(2026-12-22):** [REV08_VALIDATION.md](REV08_VALIDATION.md). P0 checker stored-log 72+72, negative 4/4; ESP32 v0.9 host 31 PASS; 16-bank 후보 Python bijection 2×1024. HCA/mode/memory RTL 및 합성 CI 검증 대기. REV07 동작과 v0.8 보존; full top memory 통합, 실보드 v0.9, F01 미완. 최신 상태는 이 항목 우선.
+
 > **REV07 외부 피드백(2026-12-22):** [검토 및 재현](REV07_EXTERNAL_REVIEW_2026-12-22.md). 72 case 로그의 기존 기록 일치와 checker negative control 허점, ESP32 host v0.8 28 PASS 및 coverage/STOPPED recall 허점 재현. 외부 XC7 LUT 123416→141216, BRAM=0 및 16-bank XOR trace 후보는 실제 가속기 통합 전 연구 대상. P0 회귀/프로토콜/telemetry 보강을 F01 전에 추천. 문제 대장 ORG-RTL-016~021, ORG-ESP-016/017, ORG-VAL-004. 기술 코드 미변경.
 
 > **문제 관리:** [PROBLEM_REGISTER.md](PROBLEM_REGISTER.md)를 작업 전에 읽고, 문제 발견/수정/실패/검증 시 상태 및 해결 이력을 갱신한다. 루트 `AGENTS.md` 작업 규칙 참조.

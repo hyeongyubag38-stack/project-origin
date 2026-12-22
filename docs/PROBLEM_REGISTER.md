@@ -44,12 +44,12 @@ ID는 `ORG-RTL-NNN`, `ORG-ESP-NNN`, `ORG-VAL-NNN`, `ORG-RISK-NNN` 형식으로 �
 | ORG-RTL-013 | 미해결 | P6 | 독립 bank, HCA, queue/matcher, top 연구 경로의 통합 미완료 | 인터페이스/주소/소유권/선택 정책 차이를 먼저 검증 | PROJECT_STATE 코드 지도: 모든 모듈이 현재 top에 연결된 것이 아님 | scheduler→bank→compute→output round-trip, stall/reset/ordering 검증 |
 | ORG-RTL-014 | 미해결 | P6/P9 | 최신 외부 mapping 이후 P&R/Fmax/실물 FPGA·전력 미측정 | 동일 family 합성 후 장비 확보 시 P&R/실측 | REV07 CI 31/31; 외부 XC7 mapping 수치는 ORG-RTL-019 참조; 직접 합성 재실행/P&R 미실시 | LUT/FF/DSP/BRAM, 정적 타이밍, 실제 동작 및 에너지 기록 |
 | ORG-RTL-015 | 미해결 | P6 | 고정 배치/geometry 및 특정 workload 최적화, 일반화 불명 | parameter sweep, 고정 4x4 사양 및 legal topology 제한 명시 | PROJECT_STATE/기존 백업의 문제제기; 전체 audit 미완료 | 다양한 크기, seed, stall/traffic 및 topology; 타일 수 변경 시 재검증 |
-| ORG-RTL-016 | 미해결 | P0 | REV07 성능 checker에 회귀 fail gate 없음 | 모든 72 on<=off, 대표 743 cycle budget, negative control | 현재 checker + external off/on 로그 재검증: 743→1073 바꿔도 exit0/PASS, 개선17/동률55 | 정상 로그 PASS, 대표 tie rollback 및 slower log FAIL |
-| ORG-RTL-017 | 미해결 | P0 | HCA input feeder 회귀를 정답 TB가 놓침 | 독립 fixed D64 K64 24-job 2616-cycle budget, lane stable test | 외부 임시 mutation pending!=0; all-K 기존 PASS, directed feed timing 1→2 FAIL; 현재 source/TB 확인 | 실제 현재 RTL directed CI 및 negative control 재현, legacy path 보존 |
-| ORG-RTL-018 | 미해결 | P0/P4 | idle=1인데 mode pending으로 adaptive_mode 아직 이전 값 | host ingress latch, active mode 확인 및 clock 유지 계약 문서/회귀 | 외부 pending probe 1/0/0→1/1/1 (idle/mode_ready/adaptive_mode), 현재 source 일치, 104 separate lane stall jobs PASS 보고 | idle/mode_ready/adaptive_mode 및 pending reset/입력 없는 전환 directed test |
-| ORG-RTL-019 | 미해결 | P6 | top mapping LUT 폭증, 논리 메모리 BRAM 미추론 | memory/controller 별도 합성 후 banked RAM 후보 비교 | 외부 Yosys0.52 XC7 PACKED=1 PREFETCH0/1 LUT123416/141216, FF9210/9211, DSP16 both, BRAM0; 실제 Fmax 미측정 | 동일 synth 조건, actual area/clock, SRAM latency; ORG-RTL-014, RISK-015 |
-| ORG-RTL-020 | 미해결 | P6 | 4-bank memory 용량/포트 및 sync latency가 top 16-read/8-write에 부족 | 16x64 XOR layout 및 latency-aware wrapper, 후보 비교 | 외부 mixed trace conflicts 632→64/743, replay 4711→813 service ticks; full top integration 아님 | bijection/all addresses, stalls/read value, mapping resource 및 전체 top cycles; RISK-007 |
-| ORG-RTL-021 | 미해결 | P6 | same-address 연속 write 동안 read starvation 가능(현재 write 우선 계약) | 필요 시 bounded read delay/arbitration 및 ordering 명시 | 외부 probe 32회 hold 이후 최신값 응답; 현재 v2c RTL write/read collision guard | write burst/동일 주소·error·held result, fairness와 최신값 일치; RISK-016 |
+| ORG-RTL-016 | 검증 해결 | P0 | REV07 성능 checker에 회귀 fail gate 없음 | 새 checker explicit gate(72 unique, same MAC/host, no slowdown, 743 budget) 및 4 negative controls | 로컬 저장 off/on 72+72 PASS; rollback/slowdown/duplicate/missing 4/4 정확한 사유로 거절, python -O 포함 | 실제 RTL CI 재실행 및 향후 budget 변경 기록 |
+| ORG-RTL-017 | 검증 대기 | P0 | HCA input feeder 회귀를 정답 TB가 놓침 | 독립 D64 feed guard: K1/K13 + 24 K64, held lanes, 2616 budget 및 mutation CI | 소스/testbench 추가, 기존 feeder 유지; 로컬 Icarus 없음 | 실제 CI positive/negative 및 all-K 회귀 확인 |
+| ORG-RTL-018 | 검증 대기 | P0/P4 | idle=1인데 mode pending으로 adaptive_mode 아직 이전 값 | 기존 idle 의미 보존, host ingress/active mode contract 및 directed regression 추가 | top 주석/문서/테스트 구현; Icarus 미실행 | CI pending/held/reverse/reset 확인, 실제 host runtime 적용 |
+| ORG-RTL-019 | 검증 대기 | P6 | top mapping LUT 폭증, 논리 메모리 BRAM 미추론 | standalone 16-bank 후보, XC7 layout 0/1 mapping workflow 추가 | 합성 미실행, 기존 외부 top 수치 유지; 후보 map은 full top 아님 | CI 합성 수치 및 향후 같은 조건 full-top/P&R 비교 |
+| ORG-RTL-020 | 검증 대기 | P6 | 4-bank memory 용량/포트 및 sync latency가 top 16-read/8-write에 부족 | 16-bank 논리 8W/16R ready-valid wrapper 및 XOR/contiguous 선택, scoreboard | Python 두 layout 1024 주소 bijection PASS, RTL 미실행 | CI all addresses/coalesce/hold/reset, multi-lane randomized 및 sync top 통합 |
+| ORG-RTL-021 | 검증 대기 | P6 | same-address 연속 write 동안 read starvation 가능(현재 write 우선 계약) | 후보에 MAX_CONFLICT_WRITES=8 조건부 read 우선 전환; 기존 v2c 유지 | single-lane bounded-read directed TB 추가, RTL 미실행 | CI latest-write semantics 및 adversarial multi-lane fairness; full top 미연결 |
 
 ### ESP32 / 개발환경·실기·성능
 
@@ -70,8 +70,8 @@ ID는 `ORG-RTL-NNN`, `ORG-ESP-NNN`, `ORG-VAL-NNN`, `ORG-RISK-NNN` 형식으로 �
 | ORG-ESP-013 | 완화 | P2 | 참조 결과 재계산이 30초 프로파일의 대부분 | v0.8 matched STRICT/CACHE full compare, 독립 oracle 유지 | v0.7 AUTO 20.738/30.011s ≈69.1%; 2C W 1.477→5.913M MAC/s, K 10.240→10.204M; 6 streams PASS | CACHE prep 제외 W를 생산 성능으로 표현 금지; fresh 입력 성능 및 full serial 미확인 |
 | ORG-ESP-014 | 미해결 | P0/P2 | v0.8 원시 serial 프로파일 및 setup 포함 처리량 부족 | 실기 가능 시 2/5 STREAM_END/PROFILE/TOTAL_MAC_PER_SEC/CACHE_PREP_US/HEAP_AFTER_FREE | OLED 수치만 확인된 항목 있음; cache fixture 36개/56,704B | 동일 clock/seed/조건 반복, prep/메모리 회수와 독립 검증 |
 | ORG-ESP-015 | 미해결 | P2/P5 | 장시간 부하/발열, MCU watchdog/전원/heap 안정성 미확인 | 기존 80MHz, bounded 30s/cooldown, stop/fault lockout 유지 | 6x30s PASS는 장시간·전력/온도 검증이 아님 | 안전한 장비/정격 확인 후 시간 제한, 온도/전력/heap/timeout 측정; 불안정하면 중단 |
-| ORG-ESP-016 | 미해결 | P0/P2 | duration PASS가 36개 replay fixture 전체 실행을 보장하지 않음 | 유효 unique fixture count/target/coverage 표시 및 partial 종료 분리 | 현재 v0.8 host probe 재실행: 가상 31초 지연, RUNS=9 ROUNDS=1 PASS(9/36); 실제 silicon 재현 아님 | STRICT/CACHE 0/<36/36+, FRESH 별도, stop/clock fault, 독립 정확성 |
-| ORG-ESP-017 | 미해결 | P0/P2 | STOPPED 결과의 나중 p 조회에서 종료 상태 누락 | profile snapshot terminal status/runs/coverage 저장 | 현재 v0.8 host early-stop probe: STOPPED 후 p profileReady=1, STOPPED 없음 재현 | 정상/중단/부분 coverage/실패 recall 및 OLED/serial 의미 일치; Arduino compile |
+| ORG-ESP-016 | 완화 | P0/P2 | duration PASS가 36개 replay fixture 전체 실행을 보장하지 않음 | v0.9 unique mask, finite coverage/partial/duration/valid timing 분리 | 호스트 mock 31 PASS: strict/cache 9/36 PARTIAL, zero PARTIAL, 정상 full coverage; 실제 보드 미확인 | Arduino compile 및 1~6/f 실물 로그, 0/partial/stop 확인 |
+| ORG-ESP-017 | 완화 | P0/P2 | STOPPED 결과의 나중 p 조회에서 종료 상태 누락 | v0.9 모든 승인된 stream terminal snapshot, p recall, profile validity 분리 | 호스트 mock 31 PASS: stop/fail/cal/cache prep/partial/normal recall; 실제 보드 미확인 | Arduino compile, OLED/serial 실물 p 조회 및 회귀 |
 
 ### 연구 검증 / 기록·비교 기준
 
@@ -126,6 +126,10 @@ ID는 `ORG-RTL-NNN`, `ORG-ESP-NNN`, `ORG-VAL-NNN`, `ORG-RISK-NNN` 형식으로 �
 - 상태: ORG-RTL-016~021, ORG-ESP-016/017 신규 미해결 등록; ORG-VAL-004 기록 교정 검증 완료. ORG-RTL-003/014 근거 갱신. 관련 RISK-007/015/016/022 연결.
 - 상세 증거: [REV07_EXTERNAL_REVIEW_2026-12-22.md](REV07_EXTERNAL_REVIEW_2026-12-22.md). 기준 main `a327e4e3cb82479eade15f124fb9eb45aba75f2a`. 외부 logs에 의한 Icarus/Yosys/replay 결과와 직접 재실행한 Python checker/ESP host probe를 구분. 정확 28 host PASS lines; 743→1073 변조 로그 PASS 및 CACHE 9/36 PASS, STOPPED recall 누락 직접 재현.
 - 해결 후보: regression guard/negative controls, HCA feed performance, pending protocol, coverage/status, banked integration 연구. 이번에는 기술 코드 변화/성능 개선 없음. F01 전에 P0 보강 제안; 사용자 확인 후 구현.
+
+### 2026-12-22 REV08 구현 1차 (baseline ea825d3)
+- [REV08 validation](REV08_VALIDATION.md): ORG-RTL-016 Python gate / 4 negative controls 검증 해결(저장 로그 범위); RTL-017/018/019/020/021 CI 검증 대기. ESP-016/017 v0.9 host 31 PASS로 완화, 실물 미검증. ORG-VAL-004 실제 marker count 유지. 기존 65 IDs 유지. 원본 RTL/v0.8 및 역사 기록 보존.
+- 현 환경에 Icarus/Yosys/ESP32 SDK·실물 없음. RTL 및 합성 실측 성공으로 처리하지 않는다. 메모리 후보 독립: full top 통합, 자원/timing, 복수 lane fairness, 실제 보드 미완. 다음 동일 기술 커밋 CI 결과를 확인하고 상태 갱신.
 
 ### 새 문제 또는 해결 기록 템플릿
 

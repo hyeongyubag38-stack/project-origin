@@ -1,0 +1,46 @@
+name: ORIGIN REV08 standalone validation candidates
+on:
+  push:
+    paths:
+      - 'hardware/rtl/origin_mem16_candidate.v'
+      - 'hardware/rtl/origin_banked_mem_v2c.v'
+      - 'hardware/tests/origin_mem16_candidate_tb.v'
+      - 'hardware/tests/check_mem16_layout.py'
+      - 'experiments/esp32/origin_esp32_v09/**'
+      - '.github/workflows/rev08-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  esp32-host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash experiments/esp32/origin_esp32_v09/run_host_smoke.sh
+  mem16:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 hardware/tests/check_mem16_layout.py
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: |
+          set -euo pipefail
+          for layout in 0 1; do
+            iverilog -g2012 -s origin_mem16_candidate_tb -P origin_mem16_candidate_tb.XOR_LAYOUT=$layout -o /tmp/mem hardware/rtl/origin_banked_mem_v2c.v hardware/rtl/origin_mem16_candidate.v hardware/tests/origin_mem16_candidate_tb.v
+            vvp /tmp/mem | tee /tmp/mem-$layout.log
+            grep -F "MEM16 CANDIDATE PASS XOR=$layout" /tmp/mem-$layout.log
+          done
+  memory-map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y yosys
+      - name: Standalone memory candidate mapping, not full top
+        run: |
+          set -euo pipefail
+          for layout in 0 1; do
+            yosys -Q -T -p "read_verilog -sv hardware/rtl/origin_banked_mem_v2c.v hardware/rtl/origin_mem16_candidate.v; chparam -set XOR_LAYOUT $layout origin_mem16_candidate; synth_xilinx -family xc7 -top origin_mem16_candidate -flatten -noiopad -noclkbuf; stat" > /tmp/mem-map-$layout.log
+            tail -60 /tmp/mem-map-$layout.log
+          done

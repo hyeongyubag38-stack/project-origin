@@ -4,6 +4,10 @@
 // PREFETCH_INPUT=1: mode handshake selects the ingress mode; adaptive_mode
 // still identifies the active compute/result mode. A single pending transition
 // can stage operands in unoccupied regions of the SAME 1KiB memory.
+// Host contract: latch ingress mode at mode_valid && mode_ready. Keep clk
+// running; idle reports data-path quiescence, not pending-mode commitment.
+// After request acceptance, wait for adaptive_mode == requested mode and
+// mode_ready before treating mode transition as settled. See docs/REV08_VALIDATION.md.
 module origin_top_v1 #(parameter PACKED_INPUT=0, parameter PREFETCH_INPUT=0)(
 input wire clk,reset,
 input wire mode_request,mode_valid,output wire mode_ready,output reg adaptive_mode,
