@@ -2,7 +2,7 @@
 
 작성: 2026-12-22 KST. 사용자 요청에 따른 새 설계 방향(제안된 단계와 검증 기준으로, 향후 실험 결과에 따라 조정). 기존 REV/ESP32 버전명과 구현은 보존한다. 이 문서는 현재 우선순위이며 이전 로드맵은 역사 기록이다.
 기준 main(문서 갱신 전): `0c4c67f3bea3151737e72e6cc60d72f5a3b94dcd`.
-참조: [DEVELOPMENT_LOG](DEVELOPMENT_LOG.md), [PROJECT_STATE](PROJECT_STATE.md), [역사적 ORIGIN v1.0](ORIGIN_v1.0.md).
+참조: [PROBLEM_REGISTER — 문제 및 위험 관리 대장](PROBLEM_REGISTER.md), [DEVELOPMENT_LOG](DEVELOPMENT_LOG.md), [PROJECT_STATE](PROJECT_STATE.md), [역사적 ORIGIN v1.0](ORIGIN_v1.0.md).
 
 ## 1. 목표 및 원칙
 - 자체 AI 모델/소형 LLM과 독자적 adaptive tile AI accelerator를 공동 설계한다. 단기적으로 실제 유용한 신경망의 정확한 추론, 장기적으로 학습과 모델-하드웨어 통합을 목표로 한다. 범용 GPU 대체 또는 독자 ASIC 완성은 현재 달성 상태가 아니다.
@@ -48,6 +48,7 @@ P1이 바로 다음 구현. P0 serial 보완, P2 RTL 실험, P3 모델 SW 실험
 USB 115200 bps, 8N1 가정이면 ideal payload 약 11,520 B/s(헤더 등 제외). 32x32 INT8 A/B + INT32 C =6144 bytes; 순차 왕복 이론 전달시간 약 0.53 s, MAC 32768 / 10.2M MAC/s = 약 3.2 ms 커널만. 실제 baud와 처리/전송 중첩 여부는 별도 측정. 작은 job마다 전체 데이터를 주고받으면 보드 수 증가가 느려질 수 있다. 1단계는 장치 가중치 상주, packed frames/batch, 독립 job parallelism; 다음은 의존성 고려 tile split. 먼저 board 하나로 왕복 검증. 3 보드/6 코어는 목표 구성이지 현재 실측 구성 아님. CPU baseline도 공정하게 유지. OLED는 상태 확인용, 필수 현장 연산이 아니므로 표시 시간/주기 분리. 센서/버튼은 실제 데이터 및 상태 제어 실험에 활용하되 연산 가속기로 계산하지 않는다.
 
 ## 6. 지속 개발/백업 규칙
+- [PROBLEM_REGISTER](PROBLEM_REGISTER.md)와 루트 AGENTS.md를 작업 시작 전에 확인한다. 새로운 문제/예상 위험에는 추적 ID를 부여하고 발견, 수정, 실패, 재발, 실제 검증마다 상태·근거 및 해결 이력을 갱신한다. 검증 대기와 해결을 구분한다.
 - 매 변경 전 실제 main/해당 파일/최근 CI를 확인. 수정 범위, 기준 SHA, 독립 테스트, 성능·정확도·자원/통신/메모리 측정, 실패 원인, rollback/다음 단계를 남긴다. 원본 보존 및 비교 경로 유지.
 - 사용자 승인된 GitHub 백업 관례: 문서/코드/실험 결과를 project-origin에 단계별 commit하고 DEVELOPMENT_LOG에 append. 모든 숫자에 측정 조건 및 계층 표기; 목표/이론/추정 vs measured 분리.
 - 다음 단계 우선순위 문서는 본 파일로 유지. 날짜/버전의 정확한 단계 구분을 준수. 새 채팅은 README→이 로드맵→PROJECT_STATE(역사와 최신 요약)→DEVELOPMENT_LOG→실제 코드/CI를 읽는다.

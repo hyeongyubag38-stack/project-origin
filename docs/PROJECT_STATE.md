@@ -1,5 +1,7 @@
 # ORIGIN — 개발 상태 및 새 채팅 인수인계
 
+> **문제 관리:** [PROBLEM_REGISTER.md](PROBLEM_REGISTER.md)를 작업 전에 읽고, 문제 발견/수정/실패/검증 시 상태 및 해결 이력을 갱신한다. 루트 `AGENTS.md` 작업 규칙 참조.
+
 > **2026-12-22 최신 진입점:** [ROADMAP_2.0.md](ROADMAP_2.0.md)와 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md)를 먼저 확인. 아래 기존 스냅샷은 보존한다. 최신 기술 RTL REV07 `1fc400af6e945beeb5b6b7643135fd49ff016339` push CI 31/31 재확인, 156개 구성/4224 exact jobs의 이전 검증 기록, ESP32 v0.8 실물 OLED 6개 stream PASS(상세 serial/FPGA 검증 미완). 다음 우선순위 F01 Python fusion 실험이며 기존 소스 변경 없음.
 
 갱신: 2026-12-17 (KST)  
