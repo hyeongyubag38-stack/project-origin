@@ -11,4 +11,4 @@ Scope: repository-wide. Follow user instructions and preserve existing working i
 - Exclude private conversation originals, secrets, personal identifiers and unlicensed external material from public repository. Refer to source records without copying restricted material.
 
 ## Current next task
-F01 Python operator fusion benchmark as defined in ROADMAP_2.0. Relevant risks ORG-RISK-001/002/003 and ORG-VAL-003; ESP32 serial follow-up ORG-ESP-014. Do not change existing RTL/firmware baselines for documentation-only tasks.
+See docs/REV07_EXTERNAL_REVIEW_2026-12-22.md. Proposed P0 validation guard fixes (ORG-RTL-016/017/018, ORG-ESP-016/017) before F01, subject to user scope confirmation. F01 Python operator fusion benchmark remains the next new architecture experiment as defined in ROADMAP_2.0. Relevant risks ORG-RISK-001/002/003 and ORG-VAL-003; ESP32 serial follow-up ORG-ESP-014. Do not change existing RTL/firmware baselines for documentation-only tasks.

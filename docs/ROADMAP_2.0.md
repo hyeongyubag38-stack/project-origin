@@ -4,6 +4,9 @@
 기준 main(문서 갱신 전): `0c4c67f3bea3151737e72e6cc60d72f5a3b94dcd`.
 참조: [PROBLEM_REGISTER — 문제 및 위험 관리 대장](PROBLEM_REGISTER.md), [DEVELOPMENT_LOG](DEVELOPMENT_LOG.md), [PROJECT_STATE](PROJECT_STATE.md), [역사적 ORIGIN v1.0](ORIGIN_v1.0.md).
 
+## REV07 외부 피드백 후 우선순위 제안 (2026-12-22)
+[상세 분석](REV07_EXTERNAL_REVIEW_2026-12-22.md), [문제 대장](PROBLEM_REGISTER.md). P1 F01 계획은 유지하되, 검증 기준의 허점이 재현되어 P0 보강(REV07 performance guard, HCA feed guard, pending-mode contract, ESP fixture coverage 및 status)부터 처리할 것을 추천. P6에서는 16-bank 후보의 address/latency/area 및 full top 통합 검증 중요도가 높아짐. 외부 mapping은 XC7 합성치이며 FPGA/P&R/Fmax/전력은 미확인. F01 첫 shape 7×13×5와 INT64 참조 비교를 유지. 세부 구현 순서는 사용자 확인 후 결정.
+
 ## 1. 목표 및 원칙
 - 자체 AI 모델/소형 LLM과 독자적 adaptive tile AI accelerator를 공동 설계한다. 단기적으로 실제 유용한 신경망의 정확한 추론, 장기적으로 학습과 모델-하드웨어 통합을 목표로 한다. 범용 GPU 대체 또는 독자 ASIC 완성은 현재 달성 상태가 아니다.
 - 기존 INT8/INT32 MAC, adaptive split/queue/bank 연구, cross-mode prefetch와 ESP32 1C/2C/AUTO를 보존한다. 기존 모듈들이 모두 하나의 top에 연결된 것으로 가정하지 않는다. 변경을 분리하고 legacy 경로와 비교한다.
