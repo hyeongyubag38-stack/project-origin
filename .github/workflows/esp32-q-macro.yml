@@ -1,0 +1,30 @@
+name: ORIGIN Q macro
+on:
+  push:
+    paths:
+      - 'experiments/esp32/origin_macro_q_v01/**'
+      - 'experiments/esp32/tests/test_origin_macro_q_timer.cpp'
+      - '.github/workflows/esp32-q-macro.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  timer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=undefined experiments/esp32/tests/test_origin_macro_q_timer.cpp -o /tmp/origin_q_timer
+          /tmp/origin_q_timer
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          set -e
+          url=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls "$url"
+          arduino-cli core install esp32:esp32@3.3.0 --additional-urls "$url"
+          arduino-cli compile --fqbn esp32:esp32:esp32 experiments/esp32/origin_macro_q_v01

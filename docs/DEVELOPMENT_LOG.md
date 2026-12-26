@@ -371,3 +371,6 @@ Technical commit [041d545](https://github.com/hyeongyubag38-stack/project-origin
 
 ## Mathematical research reference backup (2026-12-25 KST)
 - Added [Collatz and P vs NP research notes](MATH_RESEARCH_COLLATZ_AND_P_VS_NP_2026-12-25.md) in response to the request to back up the two mathematical topics. Includes definitions, prior results with limits, potential implications, and optional independent experiments. Baseline main `b376636185604b190c28bb4ec79d63269165530b`. Documentation only: no new proof, implementation, CI/benchmark run, issue status changes, or roadmap changes. No private conversation transcript published.
+
+## Independent ESP32 Q macro (2026-12-26 KST)
+- User requested repeating only Q at an interval; default 10s chosen, configurable 250–3600000ms while stopped; manual BOOT or serial start/stop, link loss disarms. New independent sketch [origin_macro_q_v01](../experiments/esp32/origin_macro_q_v01/README.md), ORG-RISK-024. No change to existing accelerator or v0.9 firmware. Arduino-ESP32 3.3.0 public BLE headers checked; local C++ UBSan timer PASS (boot/interval/hold/stop/connection/missed slots/wrap), full Arduino build and physical BLE pairing/Q input pending; dedicated GitHub Actions compile and host test added. Baseline main 124e6a512055da85840e8a701a43c01605034c59.

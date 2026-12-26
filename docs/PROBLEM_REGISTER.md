@@ -111,6 +111,7 @@ ID는 `ORG-RTL-NNN`, `ORG-ESP-NNN`, `ORG-VAL-NNN`, `ORG-RISK-NNN` 형식으로 �
 | ORG-RISK-021 | 예상 | P0–P9 | 외부 코드/모델/데이터 라이선스와 공개 저장소 노출 | 개별 라이선스 확인, 독립 구현, 개인·키·비공개 파일 제외 | 변경 diff/licensing/provenance 점검; 무단 복사 금지 |
 | ORG-RISK-022 | 예상 | P0–P9 | 환경/버전 드리프트 및 테스트 결과 기록 누락 | source SHA, 환경·버전·seed·test command·CI 로그 기록, AGENTS.md 규칙 | 재현 실행 및 회귀, latest main/registry 대조, 실패/미검증 상태 분리; 연결된 실제 이력 ORG-RTL-016/017, ORG-ESP-016/017, ORG-VAL-004 (검증/기록 공백) |
 | ORG-RISK-023 | 예상 | P9 | 작은 장치 벤치마크로 GPU/ASIC 우위 주장 또는 성능·전력 착시 | 실제 센서/모델·외부 baseline, 동일 workload/precision 및 실측 조건 | end-to-end latency/accuracy/energy, 실제 FPGA/장치 결과와 추정 구분 |
+| ORG-RISK-024 | 예상 | 별도 ESP32 도구 | 자동 키 입력 중 의도하지 않은 창 입력, 연결/버전 호환 및 키 release 누락 | 기본 OFF, 명시적 시작/정지, Q-only, 재연결 시 정지, finite key-hold | host timer PASS; Arduino 3.3.0 build CI 및 자신의 PC 메모장 실기 미확인 |
 
 ## 4. 해결 이력 (append-only; 새 해결/재발/실패마다 추가)
 
@@ -130,6 +131,9 @@ ID는 `ORG-RTL-NNN`, `ORG-ESP-NNN`, `ORG-VAL-NNN`, `ORG-RISK-NNN` 형식으로 �
 ### 2026-12-22 REV08 구현 1차 (baseline ea825d3)
 - [REV08 validation](REV08_VALIDATION.md): ORG-RTL-016 Python gate / 4 negative controls 검증 해결(저장 로그 범위); RTL-017/018/019/020/021 CI 검증 대기. ESP-016/017 v0.9 host 31 PASS로 완화, 실물 미검증. ORG-VAL-004 실제 marker count 유지. 기존 65 IDs 유지. 원본 RTL/v0.8 및 역사 기록 보존.
 - 현 환경에 Icarus/Yosys/ESP32 SDK·실물 없음. RTL 및 합성 실측 성공으로 처리하지 않는다. 메모리 후보 독립: full top 통합, 자원/timing, 복수 lane fairness, 실제 보드 미완. 다음 동일 기술 커밋 CI 결과를 확인하고 상태 갱신.
+
+### 2026-12-26 별도 Q macro 도구 (ORG-RISK-024)
+- 독립 BLE 키보드 펌웨어, 고정 Q/기본 10초 간격, 수동 시작 및 정지, 연결 끊김 재시작 차단. 로컬 타이머 테스트 PASS. 실기·전체 Arduino compile 미검증, CI 추가. 기존 accelerator/ESP32 v0.9 및 이전 65개 ID 상태 유지. 신규 위험은 아직 예상 단계.
 
 ### 새 문제 또는 해결 기록 템플릿
 
